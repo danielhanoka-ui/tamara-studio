@@ -1,0 +1,108 @@
+# Deployment
+
+Production runs on Firebase App Hosting in project `tamara-design`. App Hosting builds from GitHub and rolls out
+on every push; there is no separate deploy step in CI.
+
+| Environment | Branch | Backend | Firestore database | URL |
+|---|---|---|---|---|
+| Production | `main` | `europe-west4` | `(default)` | https://tamara-design.biz |
+| Preview | `develop` | `europe-west4`, environment name `preview` | `preview` | `https://tamara-preview--tamara-design.europe-west4.hosted.app` |
+| Local | any | `next dev` | emulator, project `demo-tamara` | http://localhost:3000 |
+
+## Configuration
+
+- [`apphosting.yaml`](../apphosting.yaml): runtime size (1 vCPU, 512 MiB, 0 to 4 instances, concurrency 80),
+  public build-time values and Secret Manager references.
+- [`apphosting.preview.yaml`](../apphosting.preview.yaml): merged over the base file on the preview backend.
+  Overrides the database ID, site URL, media URL, auth domain and OIDC audience.
+- [`.env.example`](../.env.example): every variable the app reads, with emulator defaults.
+
+Secrets are referenced by name and never stored in the repository:
+
+| Variable | Secret |
+|---|---|
+| `ADMIN_EMAILS`, `SUPPORT_EMAILS` | `admin-emails`, `support-emails` |
+| `NEXT_PUBLIC_FIREBASE_API_KEY`, `NEXT_PUBLIC_FIREBASE_APP_ID` | `firebase-web-api-key`, `firebase-web-app-id` (public values, kept in Secret Manager for convenience) |
+| `RATE_LIMIT_SALT` | `rate-limit-salt` |
+| `PRINTFUL_API_KEY`, `PRINTFUL_WEBHOOK_SECRET` | `printful-api-key`, `printful-webhook-secret` |
+| `RECAPTCHA_SECRET_KEY` | `recaptcha-secret-key` |
+
+Each backend needs read access to every secret it uses:
+
+```bash
+firebase apphosting:secrets:grantaccess rate-limit-salt --backend <backend-id>
+```
+
+## First-time project setup
+
+[`infra/setup.sh`](../infra/setup.sh) creates every cloud resource idempotently: APIs, Firestore databases with
+point-in-time recovery and daily backups, the two buckets, the `tamara-app` and `tamara-tasks` service
+accounts, the Cloud Tasks queue, three Scheduler jobs (created paused), empty secrets, the reCAPTCHA key, an
+uptime check, a budget alert, and the security rules and indexes from this repository.
+
+```bash
+gcloud auth login
+GCP_PROJECT=tamara-design infra/setup.sh --dry-run    # print every command
+GCP_PROJECT=tamara-design ADMIN_EMAILS=owner@example.com infra/setup.sh
+```
+
+It finishes with a list of console-only steps: connecting the GitHub repository to App Hosting, creating the
+two backends, the custom domain, the Google sign-in provider and OAuth redirect URIs
+(`https://<domain>/__/auth/handler`), App Check registration, a Vertex AI quota, and Gmail domain-wide
+delegation for `gmail.send`. The Hebrew runbook with the full checklist is
+[10-gcp-access.md](10-gcp-access.md) and [infra/README.md](../infra/README.md).
+
+When the repository moves, reconnect App Hosting to the new GitHub repository for both backends.
+
+## Rolling out
+
+1. Open a pull request against `develop`. GitHub Actions runs lint, typecheck, unit tests, rules and media
+   tests and a production build. A manual run can add the Playwright suite.
+2. Merge to `develop`. App Hosting rolls out the preview backend.
+3. Check the preview: `/api/health` returns 200, the home page and `/shop` render, an inquiry can be sent.
+4. Merge `develop` into `main` for production.
+
+Security rules and indexes are not deployed by App Hosting:
+
+```bash
+firebase deploy --only firestore:rules,firestore:indexes,storage --project tamara-design
+```
+
+## Scheduled jobs
+
+| Job | Schedule (Asia/Jerusalem) | Route |
+|---|---|---|
+| `tamara-reminders` | every 15 minutes | `/api/tasks/reminders` |
+| `tamara-digest` | 07:00 daily | `/api/tasks/digest` |
+| `tamara-nightly` | 03:00 daily | `/api/tasks/nightly` |
+
+The jobs are created paused. Resume them only after confirming that the OIDC audience and service account match
+the backend:
+
+```bash
+gcloud scheduler jobs resume tamara-reminders --location=europe-west4 --project=tamara-design
+```
+
+## Rollback
+
+App Hosting keeps every rollout. In the Firebase console, open the backend, choose an earlier rollout and roll
+back, or revert the commit on the branch and let a new rollout build. Firestore has point-in-time recovery
+(7 days) and daily backups for data mistakes.
+
+## Removing admin access
+
+See [infra/offboard.md](../infra/offboard.md): remove the address from the allowlist secret, roll out, and sign
+in once as the owner. The `staff` record is deleted and the removed user loses access on every device.
+
+## Status at hand-over (1 December 2026)
+
+- Production and preview backends are live; `/`, `/shop`, `/admin/login` and `/api/health` return 200 on the
+  custom domain and both `hosted.app` addresses. The TLS certificate is valid until 1 March 2027; `www` does
+  not resolve.
+- Scheduler jobs are paused; the Cloud Tasks queue is active in `europe-west1`.
+- App Check enforcement is wired for `POST /api/inquiries` (`APP_CHECK_ENFORCE=1`).
+- Still to verify with live credentials before launch: Gmail delivery, Web Push, Printful, Vertex AI and real
+  Google sign-in. Printful and reCAPTCHA secrets are placeholders, and the Printful webhook rejects the
+  placeholder secret.
+- Preview and production share the `tamara-app` service account; splitting and narrowing its roles is open.
+- Legal texts need a lawyer's sign-off; real product photographs and device testing are pending.
