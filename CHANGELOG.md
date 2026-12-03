@@ -79,7 +79,7 @@ Rebuild on Firebase from a written plan.
 
 ## [0.1.0] - 2026-11-28
 
-First prototype (archived as `tamara-v1-prototype` in the release assets).
+First prototype.
 
 ### Added
 - Next.js 16 storefront on Postgres (PGlite locally, Drizzle ORM), deployed as a Vercel preview.
