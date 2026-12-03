@@ -1,0 +1,233 @@
+@import "tailwindcss";
+@import "@fontsource-variable/frank-ruhl-libre";
+@import "@fontsource/ibm-plex-sans-hebrew/400.css";
+@import "@fontsource/ibm-plex-sans-hebrew/500.css";
+@import "@fontsource/ibm-plex-sans-hebrew/600.css";
+@import "../styles/tokens.css";
+
+/*
+ * Tailwind theme. Two kinds of colour utilities:
+ *  - ROLE colours (fg, fg-2, quiet, line, line-strong, band, field, raised, action, action-text, outline, error,
+ *    focus): they follow the band the element sits on. Use these for everything that sits on a ground.
+ *  - INK colours (paper, blush, ink, burgundy, rose, seal, accent): fixed values, for the few places that
+ *    need a specific ink regardless of ground (a band's own background, the seal, print layers).
+ */
+@theme inline {
+  --color-fg: var(--g-text);
+  --color-fg-2: var(--g-text-2);
+  --color-quiet: var(--g-quiet);
+  --color-line: var(--g-line);
+  --color-line-strong: var(--g-line-strong);
+  --color-band: var(--g-bg);
+  --color-field: var(--g-field);
+  --color-raised: var(--g-raised);
+  --color-action: var(--g-action-fill);
+  --color-action-hover: var(--g-action-hover);
+  --color-action-text: var(--g-action-text);
+  --color-outline: var(--g-action-outline);
+  --color-error: var(--g-error);
+  --color-focus: var(--g-focus);
+
+  --color-paper: var(--paper);
+  --color-paper-raised: var(--paper-raised);
+  --color-paper-deep: var(--paper-deep);
+  --color-blush: var(--paper-blush);
+  --color-ink: var(--ink);
+  --color-burgundy: var(--ink-ground);
+  --color-rose: var(--ink-action);
+  --color-seal: var(--ink-seal);
+  --color-accent: var(--ink-accent);
+
+  --font-display: var(--font-display);
+  --font-body: var(--font-body);
+  --radius-control: var(--r-control);
+  --ease-print: var(--ease);
+  --ease-cut: var(--ease-cut);
+
+  --text-statement: var(--fs-statement);
+  --text-statement-small: var(--fs-statement-small);
+  --text-title: var(--fs-title);
+  --text-working-title: var(--fs-working-title);
+  --text-subtitle: var(--fs-subtitle);
+  --text-lead: var(--fs-lead);
+  --text-body: var(--fs-body);
+  --text-small: var(--fs-small);
+  --text-micro: var(--fs-micro);
+  --text-numeral: var(--fs-numeral);
+  --text-numeral-index: var(--fs-numeral-index);
+
+  --breakpoint-stack: 48rem;
+  --breakpoint-main: 60rem;
+  --breakpoint-nav: 75rem;
+}
+
+/*
+ * GROUNDS. Each band class re-declares the same role variables, so a component placed on any band needs no
+ * variant. Paper is the default (declared on :root too). Texture and rough edges are added by the Band
+ * component, not here.
+ */
+:root,
+.band-paper,
+.band-blush {
+  --g-bg: var(--paper);
+  --g-text: var(--ink);
+  --g-text-2: var(--tone-secondary);
+  --g-quiet: var(--tone-quiet);
+  --g-line: color-mix(in srgb, var(--ink) 22%, transparent);
+  --g-line-strong: color-mix(in srgb, var(--ink) 55%, transparent);
+  --g-field: var(--tone-field);
+  --g-raised: var(--paper-raised);
+  --g-action-fill: var(--ink-action);
+  --g-action-hover: var(--ink-action-hover);
+  --g-action-text: var(--ink);
+  --g-action-outline: var(--ink);
+  --g-error: var(--ink-seal);
+  --g-focus: var(--ink);
+}
+.band-blush {
+  --g-bg: var(--paper-blush);
+  --g-quiet: var(--tone-secondary); /* the quiet tone fails contrast on blush */
+  --g-error: var(--tone-error-on-blush);
+}
+.band-dark {
+  --g-bg: var(--ink);
+  --g-text: var(--paper);
+  --g-text-2: var(--tone-secondary-on-dark);
+  --g-quiet: var(--tone-secondary-on-dark);
+  --g-line: color-mix(in srgb, var(--paper) 22%, transparent);
+  --g-line-strong: color-mix(in srgb, var(--paper) 55%, transparent);
+  --g-field: var(--tone-secondary-on-dark);
+  --g-raised: var(--paper-raised);
+  --g-action-fill: var(--ink-action);
+  --g-action-hover: var(--ink-action-hover);
+  --g-action-text: var(--ink); /* the text sits on the rose block: paper on rose is only 2.6:1 */
+  --g-action-outline: var(--paper);
+  --g-error: var(--tone-error-on-dark);
+  --g-focus: var(--ink-action);
+}
+.band-burgundy {
+  --g-bg: var(--ink-ground);
+  --g-text: var(--paper);
+  --g-text-2: var(--tone-secondary-on-ground);
+  --g-quiet: var(--tone-secondary-on-ground);
+  --g-line: color-mix(in srgb, var(--paper) 22%, transparent);
+  --g-line-strong: color-mix(in srgb, var(--paper) 55%, transparent);
+  --g-field: var(--tone-secondary-on-ground);
+  --g-raised: var(--paper-raised);
+  --g-action-fill: var(--ink-action);
+  --g-action-hover: var(--ink-action-hover);
+  --g-action-text: var(--ink); /* the text sits on the rose block: paper on rose is only 2.6:1 */
+  --g-action-outline: var(--paper);
+  --g-error: var(--tone-error-on-dark);
+  --g-focus: var(--paper);
+}
+.band-action {
+  --g-bg: var(--ink-action);
+  --g-text: var(--ink);
+  --g-text-2: var(--ink); /* dark only on the action ground */
+  --g-quiet: var(--ink);
+  --g-line: color-mix(in srgb, var(--ink) 30%, transparent);
+  --g-line-strong: color-mix(in srgb, var(--ink) 60%, transparent);
+  --g-field: var(--ink);
+  --g-raised: var(--paper-raised);
+  --g-action-fill: var(--ink);
+  --g-action-hover: var(--ink-ground);
+  --g-action-text: var(--paper);
+  --g-action-outline: var(--ink);
+  --g-error: var(--ink);
+  --g-focus: var(--ink);
+}
+.band-paper,
+.band-blush,
+.band-dark,
+.band-burgundy,
+.band-action {
+  background-color: var(--g-bg);
+  color: var(--g-text);
+}
+
+/* Element defaults sit in the base layer, so a utility class on the element (font-body on a heading,
+   no-underline on a button link, a heading's own leading) still wins. Unlayered, they would beat every utility. */
+@layer base {
+  html {
+    background: var(--paper);
+    color: var(--g-text);
+    font-family: var(--font-body);
+    font-size: 100%;
+    -webkit-text-size-adjust: 100%;
+  }
+
+  body {
+    font-size: var(--fs-body);
+    line-height: 1.7;
+    letter-spacing: 0; /* Hebrew: no tracking anywhere */
+  }
+
+  h1,
+  h2,
+  h3 {
+    font-family: var(--font-display);
+    font-weight: 700;
+    line-height: 1.14;
+    text-wrap: balance;
+  }
+
+  /* Links inherit colour and are underlined. Components that are not links in prose opt out with no-underline. */
+  a {
+    color: inherit;
+    text-decoration-line: underline;
+    text-decoration-thickness: 1px;
+    text-underline-offset: 0.2em;
+  }
+  a:hover {
+    text-decoration-thickness: 2px;
+  }
+}
+
+/* Money, times and other figures set in running text. */
+.figures {
+  font-variant-numeric: lining-nums tabular-nums;
+  white-space: nowrap;
+}
+
+:focus-visible {
+  outline: 3px solid var(--g-focus);
+  outline-offset: 3px;
+}
+
+.skip-link {
+  position: absolute;
+  inset-inline-start: 8px;
+  top: -64px;
+  z-index: 100;
+  background: var(--ink);
+  color: var(--paper);
+  padding: 12px 16px;
+  border-radius: var(--r-control);
+}
+.skip-link:focus {
+  top: 8px;
+}
+
+@media print {
+  html,
+  body,
+  .band-paper,
+  .band-blush,
+  .band-dark,
+  .band-burgundy,
+  .band-action {
+    background: #fff !important;
+    color: #000 !important;
+  }
+  header,
+  footer,
+  nav,
+  [data-site-chrome] {
+    display: none !important;
+  }
+  * {
+    mask-image: none !important;
+    -webkit-mask-image: none !important;
+  }
+}

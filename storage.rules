@@ -1,0 +1,44 @@
+rules_version = '2';
+// Deployed to the Firebase default bucket, which holds the private uploads: only signed-in staff (custom claim
+// `role` = owner or support) may read and write under uploads/, with a content-type and size limit. The server
+// pipeline re-encodes every upload into the separate public media bucket (`<project>-media`).
+//
+// Unlike firestore.rules, this file checks the role claim only and does not look up `staff/{uid}`. Off-boarding
+// clears the claim and revokes refresh tokens (src/core/auth/staff.ts), so a removed person loses this bucket
+// when their current ID token expires, within an hour. The bucket holds product photos awaiting processing and
+// no customer data; customer data lives in Firestore, where removal takes effect at once.
+//
+// The media bucket is public through IAM in production and these rules are never deployed to it. The emulator,
+// though, applies one rules file to every bucket, so the read clause below lets it serve the published variants
+// the way production does. No deployed bucket matches that name pattern. Writes to media: server only.
+service firebase.storage {
+  match /b/{bucket}/o {
+
+    function isStaff() {
+      return request.auth != null
+        && request.auth.token.get('role', '') in ['owner', 'support'];
+    }
+
+    function validUpload() {
+      return (request.resource.contentType.matches('image/.*')
+              && request.resource.size <= 15 * 1024 * 1024)
+          || (request.resource.contentType == 'video/mp4'
+              && request.resource.size <= 60 * 1024 * 1024);
+    }
+
+    function isMediaBucket() {
+      return bucket.matches('^[a-z0-9-]+-media$');
+    }
+
+    match /{allPaths=**} {
+      allow read: if isMediaBucket();
+      allow write: if false;
+    }
+
+    match /uploads/{allPaths=**} {
+      allow read: if isStaff();
+      allow create, update: if isStaff() && validUpload();
+      allow delete: if isStaff();
+    }
+  }
+}

@@ -1,0 +1,118 @@
+/*
+ * The site shell and the home page: what Tailwind utilities cannot say on their own (the header's two states,
+ * the hero's tall-screen layout). Colours are role variables or ink tokens only. Motion sits inside BOTH
+ * `prefers-reduced-motion: no-preference` and `@supports (animation-timeline: view())`; the finished state is
+ * the default (docs/02 section 2.9).
+ */
+@layer theme, base, components, utilities;
+
+@layer components {
+  /* ---------------------------------------------------------------------------------------------------------
+   * Header (docs/design/00 section 6.1). Transparent over the first band; once the page has scrolled, or while
+   * the menu is open, opaque paper with grain and one hairline. The solid state is the default (no JavaScript,
+   * first paint), so the header is never see-through over scrolled content at any width (pitfall 14).
+   * ------------------------------------------------------------------------------------------------------- */
+  .site-header {
+    border-block-end: 1px solid var(--g-line);
+  }
+  .site-header-ground {
+    position: absolute;
+    inset: 0;
+    z-index: -1;
+    pointer-events: none;
+  }
+  .site-header[data-top] {
+    border-block-end-color: transparent;
+  }
+  .site-header[data-top] .site-header-ground {
+    opacity: 0;
+  }
+
+  /* The full-screen menu below 75rem: paper, destinations in the display serif between hairlines. */
+  .site-menu-link {
+    font-size: clamp(2rem, 1.2rem + 4vw, 3.25rem);
+  }
+
+  /* ---------------------------------------------------------------------------------------------------------
+   * Hero (section 6.2). On tall screens (aspect ratio at most 10:11) the print becomes a band above the
+   * headline, standing on a 1.5px ground line in the dark ink; the seal is hidden; the button goes full width.
+   * ------------------------------------------------------------------------------------------------------- */
+  .home-hero-title {
+    font-size: min(7.25rem, 7.4vw, 13vh);
+  }
+  /* The illustration runs to the screen's edge at the inline start (the right edge, where its hands leave the
+     sheet), whatever the container width. Never mirrored. */
+  .home-hero-picture {
+    --hero-bleed: calc(var(--gutter) + max(0px, (100vw - var(--container) - 2 * var(--gutter)) / 2));
+    margin-inline-start: calc(-1 * var(--hero-bleed));
+    display: flex;
+    justify-content: flex-start;
+  }
+  .home-hero-img {
+    width: auto;
+    height: min(76svh, 46rem);
+    max-width: 100%;
+    object-fit: contain;
+    object-position: right bottom;
+  }
+  @media (max-width: 44rem) {
+    .home-hero-title {
+      font-size: min(13.5vw, 8vh);
+    }
+  }
+  @media (max-width: 21rem) {
+    .home-hero-title {
+      font-size: 13vw;
+    }
+  }
+
+}
+
+/* Tall screens, unlayered so they win over the grid utilities set for 60rem and wider. */
+@media (max-aspect-ratio: 10/11) {
+  .home-hero-grid {
+    grid-template-columns: minmax(0, 1fr);
+    align-content: start;
+  }
+  .home-hero-picture {
+    order: -1;
+    grid-column: 1 / -1;
+    grid-row: auto;
+    justify-self: stretch;
+    align-self: start;
+    border-block-end: 1.5px solid var(--g-text);
+    margin-block-end: clamp(1.5rem, 4svh, 3rem);
+  }
+  .home-hero-img {
+    height: auto;
+    width: min(100%, 40rem, calc(34svh * 720 / 437));
+  }
+  .home-hero-text {
+    grid-column: 1 / -1;
+    grid-row: auto;
+  }
+  .home-hero-seal {
+    display: none;
+  }
+  /* One column: the headline may take the full width. */
+  .home-hero-title {
+    font-size: min(12.5vw, 8.5svh, 7.25rem);
+  }
+  .home-hero-actions > * {
+    width: calc(100% - var(--register));
+  }
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  @supports (animation-timeline: view()) {
+    @layer components {
+      /* Functional: the header's ground and hairline change in 200ms. */
+      .site-header {
+        transition: border-color 200ms var(--ease);
+      }
+      .site-header-ground {
+        transition: opacity 200ms var(--ease);
+      }
+    }
+  }
+}

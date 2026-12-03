@@ -1,0 +1,9 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512">
+  <!-- Placeholder app icon for the admin until the logo is approved: a clay epoxy drop with terrazzo chips. -->
+  <rect width="512" height="512" fill="#fbf7f1"/>
+  <path d="M110 300c-14-66 34-126 106-138 48-8 74-56 134-58 68-2 110 50 108 110-2 72-60 116-128 124-54 6-84 32-134 26-46-6-76-28-86-64Z" fill="#b4472f"/>
+  <rect x="140" y="336" width="36" height="24" rx="7" transform="rotate(-18 158 348)" fill="#8da487"/>
+  <rect x="352" y="150" width="32" height="22" rx="7" transform="rotate(24 368 161)" fill="#e2a52b"/>
+  <rect x="310" y="372" width="28" height="19" rx="6" transform="rotate(8 324 381)" fill="#7b9bb3"/>
+  <circle cx="200" cy="230" r="14" fill="#ebbbaa"/>
+</svg>

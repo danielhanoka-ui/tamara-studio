@@ -1,0 +1,114 @@
+# Firebase App Hosting runtime configuration (docs/06-architecture-gcp.md, 6.4 and 6.7).
+# Secrets are referenced from Secret Manager by name; `infra/setup.sh` creates the placeholders. Never put
+# a secret value in this file. The preview backend overrides the per-environment values in
+# apphosting.preview.yaml (NEXT_PUBLIC_FIRESTORE_DATABASE_ID=preview, NEXT_PUBLIC_SITE_URL of the hosted.app address).
+runConfig:
+  cpu: 1
+  memoryMiB: 512
+  minInstances: 0
+  maxInstances: 4
+  concurrency: 80
+
+env:
+  # --- site ---
+  - variable: NEXT_PUBLIC_SITE_URL
+    value: https://tamara-design.biz
+    availability: [BUILD, RUNTIME]
+  # The Firestore database, for the server and the admin's browser SDK alike (src/core/firebase/config.ts).
+  # BUILD as well: the browser bundle has it inlined.
+  - variable: NEXT_PUBLIC_FIRESTORE_DATABASE_ID
+    value: (default)
+    availability: [BUILD, RUNTIME]
+  # GCLOUD_PROJECT is provided by the platform.
+
+  # --- admin sign-in (src/core/auth) ---
+  - variable: ADMIN_EMAILS
+    secret: admin-emails
+    availability: [RUNTIME]
+  - variable: SUPPORT_EMAILS
+    secret: support-emails
+    availability: [RUNTIME]
+  # Extra origins allowed to call /api/auth/session (set on the preview backend only).
+  # - variable: AUTH_EXTRA_ORIGINS
+
+  # --- browser Firebase config (public values, inlined at build time) ---
+  - variable: NEXT_PUBLIC_FIREBASE_PROJECT_ID
+    value: tamara-design
+    availability: [BUILD, RUNTIME]
+  # The site's own domain, not tamara-design.firebaseapp.com: sign-in by redirect (phones, the installed app)
+  # only survives storage partitioning on the same site. next.config.ts forwards /__/auth/* and /__/firebase/*
+  # to tamara-design.firebaseapp.com (src/core/firebase/auth-proxy.ts). Needs https://tamara-design.biz/__/auth/handler
+  # in the OAuth client's authorised redirect URIs (infra/setup.sh checklist, docs/10 section 10.6).
+  - variable: NEXT_PUBLIC_FIREBASE_AUTH_DOMAIN
+    value: tamara-design.biz
+    availability: [BUILD, RUNTIME]
+  # The Firebase default bucket: private uploads under uploads/ (storage.rules), read by the image pipeline too.
+  - variable: NEXT_PUBLIC_FIREBASE_STORAGE_BUCKET
+    value: tamara-design.firebasestorage.app
+    availability: [BUILD, RUNTIME]
+  - variable: NEXT_PUBLIC_FIREBASE_API_KEY
+    secret: firebase-web-api-key
+    availability: [BUILD, RUNTIME]
+  - variable: NEXT_PUBLIC_FIREBASE_APP_ID
+    secret: firebase-web-app-id
+    availability: [BUILD, RUNTIME]
+
+  # --- abuse protection for POST /api/inquiries (src/core/data/rate-limit.ts) ---
+  # Salt for the hashed client addresses. Required: without it the endpoint refuses requests in production.
+  - variable: RATE_LIMIT_SALT
+    secret: rate-limit-salt
+    availability: [RUNTIME]
+  # How many X-Forwarded-For entries, from the right, the platform's proxies add; the client address is the
+  # entry at that position (src/features/inquiry/server/request.ts). 1 is the conservative choice: the
+  # right-most entry cannot be forged by a client. MUST BE CONFIRMED against a real App Hosting deployment
+  # (log X-Forwarded-For once from a known address): if the right-most entry is a Google front-end address,
+  # every visitor shares one bucket and this should be 2.
+  - variable: TRUSTED_PROXY_HOPS
+    value: "1"
+    availability: [RUNTIME]
+  # Firebase App Check (reCAPTCHA Enterprise) on POST /api/inquiries. The site key is public by design;
+  # the matching secret key is the recaptcha-secret-key secret below.
+  - variable: NEXT_PUBLIC_RECAPTCHA_SITE_KEY
+    value: 6LcFVTsuAAAAAOCpOjyMDENhMK1iUFyCF_jDRGNU
+    availability: [BUILD, RUNTIME]
+  - variable: APP_CHECK_ENFORCE
+    value: "1"
+    availability: [RUNTIME]
+
+  # --- integrations planned in docs/06 (read by later tasks) ---
+  - variable: PRINTFUL_API_KEY
+    secret: printful-api-key
+    availability: [RUNTIME]
+  - variable: PRINTFUL_WEBHOOK_SECRET
+    secret: printful-webhook-secret
+    availability: [RUNTIME]
+  - variable: RECAPTCHA_SECRET_KEY
+    secret: recaptcha-secret-key
+    availability: [RUNTIME]
+
+  # --- image pipeline and background tasks (src/features/media, src/core/tasks) ---
+  - variable: MEDIA_BUCKET
+    value: tamara-design-media
+    availability: [RUNTIME]
+  # Served through the cached /api/media/[...path] proxy so the GCS bucket stays private
+  # without weakening the organization's Domain Restricted Sharing policy.
+  - variable: NEXT_PUBLIC_MEDIA_BASE_URL
+    value: https://tamara-design.biz/api/media
+    availability: [BUILD, RUNTIME]
+  - variable: TASKS_OIDC_AUDIENCE
+    value: https://tamara-design.biz
+    availability: [RUNTIME]
+  - variable: TASKS_SERVICE_ACCOUNT_EMAIL
+    value: tamara-tasks@tamara-design.iam.gserviceaccount.com
+    availability: [RUNTIME]
+  - variable: TASKS_REGION
+    value: europe-west1
+    availability: [RUNTIME]
+  - variable: GMAIL_SENDER
+    value: admin@tamara-design.biz
+    availability: [RUNTIME]
+
+  # GA4 measurement ID, public. Add once the property exists; until then analytics stays off.
+  # - variable: NEXT_PUBLIC_GA_MEASUREMENT_ID
+  #   value: G-XXXXXXXXXX
+  #   availability: [BUILD, RUNTIME]

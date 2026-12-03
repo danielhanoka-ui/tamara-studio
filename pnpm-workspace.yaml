@@ -1,0 +1,6 @@
+onlyBuiltDependencies:
+  - esbuild
+  - sharp
+  - protobufjs
+  - re2
+  - '@firebase/util'

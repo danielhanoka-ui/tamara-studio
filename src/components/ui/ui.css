@@ -1,0 +1,402 @@
+/*
+ * The block and the print: the parts of the design-system components that Tailwind utilities cannot express
+ * (pseudo-elements, masks, blend modes, scroll-driven motion). Every colour is a role variable set by the band
+ * classes in globals.css, or an ink token from tokens.css. No shadows, gradients as colour, blur or large radii.
+ *
+ * Everything sits in the `components` cascade layer, so a utility class passed by a page still wins.
+ *
+ * Motion (docs/02 section 2.9): the finished state is the default. Every animation and transition below is
+ * declared only inside BOTH `prefers-reduced-motion: no-preference` and `@supports (animation-timeline: view())`.
+ */
+
+/* The bundler may place this file before globals.css. Declaring Tailwind's layer order here keeps `components`
+   above `base` (preflight) and below `utilities`, whichever file the browser reads first. */
+@layer theme, base, components, utilities;
+
+@layer components {
+  /* ---------------------------------------------------------------------------------------------------------
+   * Primary button: a two-layer print. The element itself is the colour block (so its text is measured against
+   * the real fill); ::after is the 1.5px key outline, sitting --register towards the inline start and up. On
+   * hover, focus and press the block slides into register under the outline and lightens.
+   * ------------------------------------------------------------------------------------------------------- */
+  .ui-btn-primary {
+    position: relative;
+    inset-block-start: 0;
+    inset-inline-start: 0;
+    /* The outline overhangs the block by the offset; reserve that space so nothing is clipped or overlaps. */
+    margin-block-start: var(--register);
+    margin-inline-start: var(--register);
+    background-color: var(--g-action-fill);
+    color: var(--g-action-text);
+  }
+  .ui-btn-primary::after {
+    content: "";
+    position: absolute;
+    inset-block-start: calc(-1 * var(--register));
+    inset-block-end: var(--register);
+    inset-inline-start: calc(-1 * var(--register));
+    inset-inline-end: var(--register);
+    border: 1.5px solid var(--g-action-outline);
+    border-radius: inherit;
+    pointer-events: none;
+  }
+  .ui-btn-primary:where(:hover, :focus-visible, :active):not(:disabled, [aria-disabled="true"]) {
+    inset-block-start: calc(-1 * var(--register));
+    inset-inline-start: calc(-1 * var(--register));
+    background-color: var(--g-action-hover);
+  }
+  .ui-btn-primary:where(:hover, :focus-visible, :active):not(:disabled, [aria-disabled="true"])::after {
+    inset: 0;
+  }
+  /* The focus ring goes round the registered pair. */
+  .ui-btn-primary:focus-visible {
+    outline-offset: 3px;
+  }
+
+  /* ---------------------------------------------------------------------------------------------------------
+   * Band: a ground with its surface. Paper grounds get the grain under a veil; ink grounds get the mottle and
+   * ragged edges. The pseudo-elements sit behind the content inside the band's own stacking context.
+   * ------------------------------------------------------------------------------------------------------- */
+  .ui-band {
+    position: relative;
+    isolation: isolate;
+    --ui-edge-top: linear-gradient(black, black);
+    --ui-edge-bottom: linear-gradient(black, black);
+  }
+  .ui-band[data-texture]::before,
+  .ui-band[data-texture]::after {
+    content: "";
+    position: absolute;
+    inset: 0;
+    z-index: -1;
+    pointer-events: none;
+  }
+  /* Paper and blush: grain, then a veil of the ground. The source suggests 58%; on this lighter paper the fibres
+     still competed with body text, so the veil is 70% and the fibres themselves are fainter. */
+  .ui-band[data-texture][data-ground="paper"]::before,
+  .ui-band[data-texture][data-ground="blush"]::before {
+    background-image: url("/print/paper-grain.webp");
+    background-size: 256px 256px;
+  }
+  .ui-band[data-texture][data-ground="paper"]::after,
+  .ui-band[data-texture][data-ground="blush"]::after {
+    background-color: var(--g-bg);
+    opacity: 0.7;
+  }
+  /* Ink grounds: paper-coloured specks where the ink did not take. */
+  .ui-band[data-texture][data-ground="dark"]::before,
+  .ui-band[data-texture][data-ground="burgundy"]::before,
+  .ui-band[data-texture][data-ground="action"]::before {
+    background-image: url("/print/ink-mottle.webp");
+    background-size: 384px 384px;
+    opacity: 0.2;
+  }
+  .ui-band[data-texture][data-ground="burgundy"]::before {
+    opacity: 0.24;
+  }
+  .ui-band[data-texture][data-ground="action"]::before {
+    opacity: 0.5;
+  }
+  .ui-band[data-texture][data-ground="dark"]::after,
+  .ui-band[data-texture][data-ground="burgundy"]::after,
+  .ui-band[data-texture][data-ground="action"]::after {
+    content: none;
+  }
+  /* Ragged edges: one 1600x16 strip on each edge, a solid mask between. */
+  .ui-band[data-edge-top="ragged"] {
+    --ui-edge-top: url("/print/edge-top.svg");
+  }
+  .ui-band[data-edge-bottom="ragged"] {
+    --ui-edge-bottom: url("/print/edge-bottom.svg");
+  }
+  .ui-band:is([data-edge-top="ragged"], [data-edge-bottom="ragged"]) {
+    -webkit-mask-image: var(--ui-edge-top), linear-gradient(black, black), var(--ui-edge-bottom);
+    mask-image: var(--ui-edge-top), linear-gradient(black, black), var(--ui-edge-bottom);
+    -webkit-mask-size: 1600px 16px, 100% calc(100% - 28px), 1600px 16px;
+    mask-size: 1600px 16px, 100% calc(100% - 28px), 1600px 16px;
+    -webkit-mask-position: top left, center, bottom left;
+    mask-position: top left, center, bottom left;
+    -webkit-mask-repeat: repeat-x, no-repeat, repeat-x;
+    mask-repeat: repeat-x, no-repeat, repeat-x;
+  }
+
+  /* ---------------------------------------------------------------------------------------------------------
+   * Plate: a photograph tipped into the page. Corners and outline follow the ground: on light grounds the
+   * corners are the text ink; on dark and burgundy grounds they take the action colour.
+   * ------------------------------------------------------------------------------------------------------- */
+  .ui-plate {
+    --ui-plate-corner: var(--g-text);
+    --ui-plate-line: color-mix(in srgb, var(--g-text) 50%, transparent);
+    margin: 0;
+  }
+  :is(.band-dark, .band-burgundy) .ui-plate {
+    --ui-plate-corner: var(--g-action-fill);
+  }
+  :is(.band-paper, .band-blush, .band-action) .ui-plate {
+    --ui-plate-corner: var(--g-text);
+  }
+  .ui-plate[data-lean="start"] .ui-plate-frame {
+    rotate: -1.5deg;
+  }
+  .ui-plate[data-lean="end"] .ui-plate-frame {
+    rotate: 1.25deg;
+  }
+  .ui-plate[data-lean="start"]:dir(rtl) .ui-plate-frame {
+    rotate: 1.5deg;
+  }
+  .ui-plate[data-lean="end"]:dir(rtl) .ui-plate-frame {
+    rotate: -1.25deg;
+  }
+  .ui-plate-frame {
+    position: relative;
+  }
+  .ui-plate-frame::after {
+    content: "";
+    position: absolute;
+    inset: 0;
+    border: 1px solid var(--ui-plate-line);
+    pointer-events: none;
+  }
+  .ui-plate-corner {
+    position: absolute;
+    z-index: 1;
+    width: clamp(0.9rem, 9%, 1.6rem);
+    aspect-ratio: 1;
+    background-color: var(--ui-plate-corner);
+    pointer-events: none;
+  }
+  .ui-plate-corner[data-at="start"] {
+    inset-block-start: calc(-1 * var(--register));
+    inset-inline-start: calc(-1 * var(--register));
+    clip-path: polygon(0 0, 100% 0, 0 100%);
+  }
+  .ui-plate-corner[data-at="start"]:dir(rtl) {
+    clip-path: polygon(0 0, 100% 0, 100% 100%);
+  }
+  .ui-plate-corner[data-at="end"] {
+    inset-block-end: calc(-1 * var(--register));
+    inset-inline-end: calc(-1 * var(--register));
+    clip-path: polygon(100% 0, 100% 100%, 0 100%);
+  }
+  .ui-plate-corner[data-at="end"]:dir(rtl) {
+    clip-path: polygon(0 0, 100% 100%, 0 100%);
+  }
+
+  /* ---------------------------------------------------------------------------------------------------------
+   * Print: layers of identical size stacked exactly and multiplied onto the ground. The wrapper must never
+   * carry transform, opacity, z-index, filter, isolation or a mask (docs/design/00 section 12, pitfall 1).
+   * ------------------------------------------------------------------------------------------------------- */
+  .ui-print {
+    position: relative;
+    view-timeline-name: --ui-print;
+  }
+  .ui-print-layer {
+    position: absolute;
+    inset: 0;
+    mix-blend-mode: multiply;
+  }
+  .ui-print-layer > img {
+    display: block;
+    width: 100%;
+    height: 100%;
+  }
+  /* An ornament layer: an SVG mask filled with one ink. */
+  .ui-print-ink {
+    width: 100%;
+    height: 100%;
+    -webkit-mask: var(--ui-mask) center / contain no-repeat;
+    mask: var(--ui-mask) center / contain no-repeat;
+  }
+  /* The key of an ornament print: the same mask twice, the second copy off register, keeping only where they
+     differ. It leaves a thin cut edge of dark ink along one side of the shape. */
+  .ui-print-ink[data-cut] {
+    -webkit-mask: var(--ui-mask) center / contain no-repeat, var(--ui-mask) calc(50% - var(--register)) calc(50% - var(--register)) / contain no-repeat;
+    -webkit-mask-composite: xor;
+    mask:
+      var(--ui-mask) center / contain no-repeat exclude,
+      var(--ui-mask) calc(50% - var(--register)) calc(50% - var(--register)) / contain no-repeat;
+  }
+
+  /* ---------------------------------------------------------------------------------------------------------
+   * Ornaments: single-colour SVG masks filled with currentColor.
+   * ------------------------------------------------------------------------------------------------------- */
+  .ui-mask {
+    background-color: currentColor;
+    -webkit-mask: var(--ui-mask) center / contain no-repeat;
+    mask: var(--ui-mask) center / contain no-repeat;
+  }
+  .ui-mask[data-repeat] {
+    -webkit-mask: var(--ui-mask) left center / auto 100% repeat-x;
+    mask: var(--ui-mask) left center / auto 100% repeat-x;
+  }
+  .ui-mask[data-mirror]:dir(rtl) {
+    scale: -1 1;
+  }
+  .ui-seal {
+    rotate: -8deg;
+  }
+  .ui-frame {
+    position: relative;
+    border: 2px solid currentColor;
+  }
+  .ui-frame::before {
+    content: "";
+    position: absolute;
+    inset: 6px;
+    border: 1px solid currentColor;
+    pointer-events: none;
+  }
+
+  /* ---------------------------------------------------------------------------------------------------------
+   * Cut numerals. The digits live only in the pseudo-elements: the element is aria-hidden and the number is
+   * spoken from the heading. ::before is the colour (the ground's action ink), ::after the key outline in the
+   * ground's text colour, offset by the register towards the inline start and up.
+   * ------------------------------------------------------------------------------------------------------- */
+  .ui-numeral {
+    position: relative;
+    display: inline-block;
+    font-family: var(--font-display);
+    font-weight: 800;
+    line-height: 0.8;
+    white-space: nowrap;
+    font-variant-numeric: lining-nums;
+    direction: ltr;
+    unicode-bidi: isolate;
+  }
+  .ui-numeral::before {
+    content: attr(data-n);
+    color: var(--g-action-fill);
+  }
+  .ui-numeral::after {
+    content: attr(data-n);
+    position: absolute;
+    top: calc(-1 * var(--register));
+    left: calc(-1 * var(--register));
+    color: transparent;
+    -webkit-text-stroke: 1.25px var(--g-text);
+  }
+  /* The outline offset mirrors with the page (towards its inline start), although the digits stay left to right.
+     `:dir()` reads the document direction, not the `direction: ltr` set above. */
+  .ui-numeral:dir(rtl)::after {
+    left: var(--register);
+  }
+
+  /* ---------------------------------------------------------------------------------------------------------
+   * FAQ rows: the plus turns 45 degrees into a cross when open.
+   * ------------------------------------------------------------------------------------------------------- */
+  details.ui-accordion > summary::-webkit-details-marker {
+    display: none;
+  }
+  details.ui-accordion[open] > summary .ui-plus {
+    rotate: 45deg;
+  }
+
+  /* Dialog backdrop: a flat veil of the dark ink, no blur. */
+  dialog.ui-dialog::backdrop {
+    background: color-mix(in srgb, var(--ink) 55%, transparent);
+  }
+
+  /* Horizontal chip rows scroll with a thin scrollbar in the line colour. */
+  .ui-scroll-row {
+    scrollbar-width: thin;
+    scrollbar-color: var(--g-line-strong) transparent;
+  }
+
+  /* Error summary: the bar thickens from 3px to 6px as its focus style. */
+  .ui-error-summary {
+    border-inline-start: 3px solid var(--g-error);
+    background-color: color-mix(in srgb, var(--g-error) 7%, transparent);
+  }
+  .ui-error-summary:focus {
+    outline: none;
+    border-inline-start-width: 6px;
+  }
+  .ui-error-summary:focus-visible {
+    outline: 3px solid var(--g-focus);
+    outline-offset: 3px;
+  }
+
+  /* The drawn line: one hand-drawn stroke under a statement. */
+  .ui-drawn-line {
+    view-timeline-name: --ui-line;
+  }
+}
+
+/* -----------------------------------------------------------------------------------------------------------
+ * Motion. Only inside both conditions; the finished state above is what everyone else sees.
+ * --------------------------------------------------------------------------------------------------------- */
+@keyframes ui-pull {
+  from {
+    -webkit-mask-position: 0 100%;
+    mask-position: 0 100%;
+  }
+  to {
+    -webkit-mask-position: 0 0;
+    mask-position: 0 0;
+  }
+}
+@keyframes ui-draw {
+  from {
+    stroke-dashoffset: 1;
+  }
+  to {
+    stroke-dashoffset: 0;
+  }
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  @supports (animation-timeline: view()) {
+    @layer components {
+      /* 4. The primary button snapping into register. */
+      .ui-btn-primary,
+      .ui-btn-primary::after {
+        transition:
+          inset var(--t) var(--ease),
+          inset-block-start var(--t) var(--ease),
+          inset-inline-start var(--t) var(--ease),
+          background-color var(--t) var(--ease);
+      }
+      .ui-btn-secondary,
+      .ui-chip {
+        transition:
+          background-color var(--t) var(--ease),
+          color var(--t) var(--ease),
+          border-color var(--t) var(--ease);
+      }
+
+      /* 1. Scroll pulls the print: a soft-edged wipe from the top, layer by layer. */
+      .ui-print[data-pull] .ui-print-layer {
+        -webkit-mask-image: linear-gradient(to bottom, black 40%, transparent 60%);
+        mask-image: linear-gradient(to bottom, black 40%, transparent 60%);
+        -webkit-mask-size: 100% 250%;
+        mask-size: 100% 250%;
+        -webkit-mask-repeat: no-repeat;
+        mask-repeat: no-repeat;
+        animation: ui-pull linear both;
+        animation-timeline: --ui-print;
+      }
+      .ui-print[data-pull] .ui-print-layer[data-layer="tone"] {
+        animation-range: entry 5% entry 80%;
+      }
+      .ui-print[data-pull] .ui-print-layer[data-layer="color"] {
+        animation-range: entry 45% cover 26%;
+      }
+      .ui-print[data-pull] .ui-print-layer[data-layer="key"] {
+        animation-range: entry 70% cover 36%;
+      }
+
+      /* 2. The one hand-drawn line. */
+      .ui-drawn-line path {
+        stroke-dasharray: 1;
+        animation: ui-draw linear both;
+        animation-timeline: --ui-line;
+        animation-range: entry 40% cover 45%;
+      }
+
+      /* Functional: the FAQ plus turns. */
+      details.ui-accordion .ui-plus {
+        transition: rotate 300ms var(--ease-out);
+      }
+    }
+  }
+}

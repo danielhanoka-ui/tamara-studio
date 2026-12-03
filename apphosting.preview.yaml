@@ -1,0 +1,31 @@
+# Preview backend (docs/06-architecture-gcp.md section 6.7): App Hosting merges this file over apphosting.yaml
+# when the backend's environment name is "preview". Everything not listed here is the same as production:
+# same project, buckets, secrets and service accounts; its own Firestore database and its own address.
+# Replace PREVIEW_BACKEND_URL with the backend's hosted.app address once it exists (infra/README.md).
+
+env:
+  # Server and the admin's browser SDK both read this (src/core/firebase/config.ts); BUILD because the
+  # browser bundle has it inlined.
+  - variable: NEXT_PUBLIC_FIRESTORE_DATABASE_ID
+    value: preview
+    availability: [BUILD, RUNTIME]
+  - variable: NEXT_PUBLIC_SITE_URL
+    value: https://tamara-preview--tamara-design.europe-west4.hosted.app
+    availability: [BUILD, RUNTIME]
+  - variable: NEXT_PUBLIC_MEDIA_BASE_URL
+    value: https://tamara-preview--tamara-design.europe-west4.hosted.app/api/media
+    availability: [BUILD, RUNTIME]
+  # Sign-in helper on the preview's own address (see apphosting.yaml); its /__/auth/handler must also be an
+  # authorised redirect URI of the OAuth client.
+  - variable: NEXT_PUBLIC_FIREBASE_AUTH_DOMAIN
+    value: tamara-preview--tamara-design.europe-west4.hosted.app
+    availability: [BUILD, RUNTIME]
+  # Cloud Tasks and Scheduler sign their OIDC tokens for this backend's own address.
+  - variable: TASKS_OIDC_AUDIENCE
+    value: https://tamara-preview--tamara-design.europe-west4.hosted.app
+    availability: [RUNTIME]
+  # Same secrets as production (rate-limit-salt included); listed here so it is plain that the preview backend
+  # needs its own grant: firebase apphosting:secrets:grantaccess rate-limit-salt --backend PREVIEW_BACKEND_ID
+  - variable: RATE_LIMIT_SALT
+    secret: rate-limit-salt
+    availability: [RUNTIME]

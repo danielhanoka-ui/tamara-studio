@@ -1,0 +1,48 @@
+# Pull-request checks: typecheck, lint, unit tests, security-rules tests, Playwright e2e.
+# Checks only. App Hosting deploys from GitHub by itself, so nothing here deploys.
+#
+# Create the trigger once the project exists (see infra/README.md):
+#   Cloud Build > Triggers > Pull request, branches ^(develop|main)$, config infra/cloudbuild.checks.yaml
+#
+# The Playwright image ships Chromium matching @playwright/test 1.63.0; Java is added for the emulators.
+timeout: 2400s
+options:
+  machineType: E2_HIGHCPU_8
+  logging: CLOUD_LOGGING_ONLY
+
+steps:
+  - id: install
+    name: mcr.microsoft.com/playwright:v1.63.0-noble
+    entrypoint: bash
+    args:
+      - -ceu
+      - |
+        corepack enable
+        pnpm install --frozen-lockfile
+
+  - id: static-checks
+    name: mcr.microsoft.com/playwright:v1.63.0-noble
+    entrypoint: bash
+    waitFor: [install]
+    args:
+      - -ceu
+      - |
+        corepack enable
+        pnpm typecheck
+        pnpm lint
+        pnpm test
+
+  - id: emulator-checks
+    name: mcr.microsoft.com/playwright:v1.63.0-noble
+    entrypoint: bash
+    waitFor: [static-checks]
+    env:
+      - CI=1
+    args:
+      - -ceu
+      - |
+        corepack enable
+        apt-get update -qq
+        apt-get install -y -qq --no-install-recommends openjdk-21-jre-headless
+        pnpm test:rules
+        pnpm e2e

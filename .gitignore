@@ -1,0 +1,49 @@
+# Dependencies
+node_modules/
+.pnpm-store/
+
+# Next.js
+.next/
+out/
+next-env.d.ts
+*.tsbuildinfo
+
+# Environment and credentials
+.env
+.env.*
+!.env.example
+*.pem
+*-key.json
+*service-account*.json
+key.json
+key.b64
+
+# Firebase
+.firebase/
+firebase-debug.log*
+firestore-debug.log*
+ui-debug.log*
+database-debug.log*
+pubsub-debug.log*
+
+# Tests
+test-results/
+playwright-report/
+blob-report/
+coverage/
+
+# Generated artwork (raw sheets are kept in the release assets)
+graphics/print-illustrations/raw/
+
+# Logs and OS files
+*.log
+npm-debug.log*
+pnpm-debug.log*
+.DS_Store
+Thumbs.db
+
+# Editors and local tooling
+.idea/
+.vscode/*
+!.vscode/extensions.json
+.vercel/

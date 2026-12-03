@@ -1,0 +1,57 @@
+{
+  "name": "tamara-studio",
+  "private": true,
+  "version": "1.0.0",
+  "license": "UNLICENSED",
+  "type": "module",
+  "packageManager": "pnpm@10.28.0",
+  "engines": {
+    "node": ">=22"
+  },
+  "scripts": {
+    "dev": "next dev",
+    "build": "next build && node -e \"const fs=require('fs');if(fs.existsSync('.next/standalone')){fs.cpSync('public','.next/standalone/public',{recursive:true,force:true})}\"",
+    "start": "next start",
+    "build:print": "node scripts/build-print-assets.mjs",
+    "typecheck": "tsc --noEmit",
+    "lint": "eslint .",
+    "test": "vitest run",
+    "e2e": "scripts/with-emulators.sh playwright test --trace off",
+    "emulators": "firebase emulators:start --project demo-tamara",
+    "seed": "tsx scripts/seed.ts",
+    "dev:all": "scripts/with-emulators.sh firebase emulators:exec --project demo-tamara \"pnpm seed && next dev\"",
+    "test:rules": "scripts/with-emulators.sh firebase emulators:exec --only firestore,storage --project demo-tamara \"RULES_TEST=1 vitest run infra/rules.test.ts\"",
+    "test:media": "scripts/with-emulators.sh firebase emulators:exec --only firestore,storage --project demo-tamara \"MEDIA_TEST=1 vitest run src/features/media/emulator.test.ts\""
+  },
+  "dependencies": {
+    "@fontsource-variable/frank-ruhl-libre": "^5.3.0",
+    "@fontsource/ibm-plex-sans-hebrew": "^5.3.0",
+    "firebase": "^13.4.0",
+    "firebase-admin": "^14.5.1",
+    "google-auth-library": "^10.9.1",
+    "next": "^16.4.6",
+    "qrcode": "^1.5.4",
+    "react": "^19.3.1",
+    "react-dom": "^19.3.1",
+    "server-only": "^0.0.1",
+    "sharp": "^0.35.6",
+    "zod": "^4.6.7"
+  },
+  "devDependencies": {
+    "@axe-core/playwright": "^4.14.1",
+    "@firebase/rules-unit-testing": "^6.0.0",
+    "@playwright/test": "1.63.0",
+    "@tailwindcss/postcss": "^4.3.5",
+    "@types/node": "^26.6.11",
+    "@types/qrcode": "^1.5.6",
+    "@types/react": "^19.3.3",
+    "@types/react-dom": "^19.3.0",
+    "eslint": "^10.16.0",
+    "eslint-config-next": "^16.4.6",
+    "firebase-tools": "^15.37.0",
+    "tailwindcss": "^4.3.5",
+    "tsx": "^4.23.15",
+    "typescript": "^6.0.3",
+    "vitest": "^5.1.2"
+  }
+}

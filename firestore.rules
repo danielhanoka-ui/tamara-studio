@@ -1,0 +1,45 @@
+rules_version = '2';
+// Default deny. The public site reads and writes through the server (Admin SDK), which bypasses these
+// rules. Only the admin area uses the client SDK: signed-in users whose ID token carries the custom claim
+// `role` = "owner" or "support" (set by /api/auth/session for allowlisted e-mails) AND who have a
+// `staff/{uid}` document. The server writes that document when it grants a session and deletes it as soon as
+// the e-mail leaves ADMIN_EMAILS / SUPPORT_EMAILS (src/core/auth/staff.ts), so removing someone takes effect
+// at once, even while their token still carries the old claim. The client never reads `staff` itself; the
+// lookup below happens inside the rules.
+service cloud.firestore {
+  match /databases/{database}/documents {
+
+    function isStaff() {
+      return request.auth != null
+        && request.auth.token.get('role', '') in ['owner', 'support']
+        && exists(/databases/$(database)/documents/staff/$(request.auth.uid));
+    }
+
+    match /{document=**} {
+      allow read, write: if false;
+    }
+
+    match /products/{id} { allow read, write: if isStaff(); }
+    match /categories/{id} { allow read, write: if isStaff(); }
+    match /materials/{id} { allow read, write: if isStaff(); }
+    match /inquiries/{id} { allow read, write: if isStaff(); }
+    match /customers/{id} { allow read, write: if isStaff(); }
+    match /messageTemplates/{id} { allow read, write: if isStaff(); }
+    match /settings/{id} { allow read, write: if isStaff(); }
+    match /events/{id} { allow read, write: if isStaff(); }
+
+    // Orders: converting an inquiry creates the order under the inquiry's id. A second conversion (another
+    // phone, or a write queued offline and sent again) arrives as a write to an existing order with a new
+    // token and creation time; that is refused, so it can never replace the order. Edits keep both.
+    match /orders/{id} {
+      allow read, create, delete: if isStaff();
+      allow update: if isStaff()
+        && request.resource.data.get('token', null) == resource.data.get('token', null)
+        && request.resource.data.get('createdAt', null) == resource.data.get('createdAt', null);
+    }
+
+    // staff and rateLimits: server only. Covered by the default deny above, stated here so it is not lost.
+    match /staff/{uid} { allow read, write: if false; }
+    match /rateLimits/{id} { allow read, write: if false; }
+  }
+}
