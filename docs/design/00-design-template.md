@@ -622,8 +622,8 @@ following the same rules (key layer for the drawing, tone for the body, bare pap
 
 ### 9.3 Editorial illustrations
 
-Generated with an image model from a written prompt, with a real photograph attached as reference for the
-objects only. The prompt fixes: the technique (a hand-cut, hand-printed relief print), the paper colour and the
+Produced from a written art brief, with a real photograph used as reference for the
+objects only. The brief fixes: the technique (a hand-cut, hand-printed relief print), the paper colour and the
 exact ink colours by hex, "flat ink fields only, no gradients, no photographic shading", highlights as unprinted
 paper, slightly irregular edges and uneven coverage, slight misregistration, generous empty paper around the
 subject, an asymmetric composition that leaves an open area for a headline, and "no text, letters, numbers,

@@ -1,6 +1,6 @@
 # Editorial illustrations
 
-Relief-print illustrations generated with an image model (`graphics/print-illustrations/generate.py`), then
+Relief-print illustrations rendered by `graphics/print-illustrations/generate.py`, then
 turned into ink on transparency (`process.py`). They are illustrations, not photographs of products: every use
 has alternative text beginning "איור:" and, where it could be read as a product photograph, a visible caption
 "איור". At most one per page head. On paper or blush grounds only; never on the action band. Never mirrored: two
