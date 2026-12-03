@@ -451,7 +451,7 @@ cat <<EOF
 ================================================================================
  1. Connect GitHub to App Hosting (Firebase console > App Hosting > Get started, or
     'firebase apphosting:backends:create'). Region $REGION. Create two backends:
-      - production: repo lions-admin/TAMARA, live branch main, service account $APP_SA
+      - production: repo danielhanoka-ui/tamara-studio, live branch main, service account $APP_SA
       - preview:    same repo, live branch develop, service account $APP_SA
     The preview backend needs NEXT_PUBLIC_FIRESTORE_DATABASE_ID=$PREVIEW_DB (apphosting.preview.yaml override).
  2. Let App Hosting read the secrets at build time:

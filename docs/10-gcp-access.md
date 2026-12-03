@@ -14,7 +14,7 @@
 
 | # | פעולה | איפה | מתי |
 |---|---|---|---|
-| 1 | חיבור הריפו `lions-admin/TAMARA` ל־App Hosting (אישור מול GitHub) | קונסולת Firebase | הקמה |
+| 1 | חיבור הריפו `danielhanoka-ui/tamara-studio` ל־App Hosting (אישור מול GitHub) | קונסולת Firebase | הקמה |
 | 2 | חיבור הדומיין `tamara-design.biz`: הוספת הרשומות ש־App Hosting מציג. **רשומות ה־MX של Workspace נשארות כמו שהן** | רשם הדומיין | הקמה |
 | 3 | הפעלת כניסה עם Google לאזור הניהול | קונסולת Firebase | הקמה |
 | 3א | הוספת כתובות ההפניה המורשות ללקוח ה־OAuth: `https://tamara-design.biz/__/auth/handler` וכתובת ה־`hosted.app` של סביבת התצוגה עם אותו נתיב. הכניסה לניהול עוברת דרך הדומיין של האתר, שמעביר את `/__/auth/*` ל־`firebaseapp.com`, אחרת היא נכשלת בטלפון ובאפליקציה המותקנת | Google Cloud Console > APIs & Services > Credentials | הקמה |
