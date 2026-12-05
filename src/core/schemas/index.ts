@@ -260,7 +260,7 @@ export const Settings = z.object({
  */
 export const AdminEvent = z.object({
   id,
-  entity: z.enum(["order", "inquiry", "customer", "product", "material", "settings", "template"]),
+  entity: z.enum(["order", "inquiry", "customer", "product", "category", "material", "settings", "template"]),
   entityId: id,
   action: z.string().min(1).max(40),
   by: z.object({ uid: z.string().max(128), email: z.string().max(200).optional() }),

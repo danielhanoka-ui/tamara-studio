@@ -10,7 +10,7 @@ import {
   initializeTestEnvironment,
   type RulesTestEnvironment,
 } from "@firebase/rules-unit-testing";
-import { doc, getDoc, setDoc, updateDoc, writeBatch } from "firebase/firestore";
+import { deleteDoc, doc, getDoc, setDoc, updateDoc, writeBatch } from "firebase/firestore";
 import { deleteObject, getBytes, ref, uploadBytes } from "firebase/storage";
 
 const adminCollections = [
@@ -137,6 +137,36 @@ describe("orders: a conversion cannot replace an existing order", () => {
       expect((await getDoc(doc(ctx.firestore(), "inquiries", "seed"))).data()).toEqual({ a: 1 });
       expect((await getDoc(doc(ctx.firestore(), "orders", "TM-BBBB-X"))).data()?.token).toBe(order.token);
     });
+  });
+});
+
+describe("deleting categories and products (the admin's catalog housekeeping)", () => {
+  it("staff delete a category and strip it from its products in one batch, and delete a product with its log entry", async () => {
+    await env.withSecurityRulesDisabled(async (ctx) => {
+      await setDoc(doc(ctx.firestore(), "categories", "gifts"), { slug: "gifts", name: "מתנות", sort: 1 });
+      await setDoc(doc(ctx.firestore(), "products", "p1"), { status: "hidden", categoryIds: ["gifts", "judaica"] });
+    });
+    for (const name of ["owner", "support"] as const) {
+      const fs = clients[name]().firestore();
+      const b = writeBatch(fs);
+      b.delete(doc(fs, "categories", "gifts"));
+      b.update(doc(fs, "products", "p1"), { categoryIds: ["judaica"] });
+      b.set(doc(fs, "events", `e-${name}`), { entity: "category", action: "deleted" });
+      await assertSucceeds(b.commit());
+    }
+    const owner = clients.owner().firestore();
+    const b = writeBatch(owner);
+    b.delete(doc(owner, "products", "p1"));
+    b.set(doc(owner, "events", "e-product"), { entity: "product", action: "deleted" });
+    await assertSucceeds(b.commit());
+  });
+
+  it("nobody else can delete either", async () => {
+    for (const name of denied) {
+      const fs = clients[name]().firestore();
+      await assertFails(deleteDoc(doc(fs, "categories", "seed")));
+      await assertFails(deleteDoc(doc(fs, "products", "seed")));
+    }
   });
 });
 

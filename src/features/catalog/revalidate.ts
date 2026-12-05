@@ -7,7 +7,8 @@ import { CATALOG_TAG } from "./data";
 
 /**
  * `POST /api/admin/revalidate`: the admin calls it right after any change that shows on the public site
- * (publishing, hiding, editing or deleting a product, a colour's availability, public settings), so the change
+ * (publishing, hiding, editing or deleting a product, adding, editing, reordering or deleting a category, a
+ * colour's availability, public settings), so the change
  * appears at once instead of after the 60-second cache. Same checks as /api/admin/images: our own Origin
  * (CSRF), a verified session of an owner or support user.
  *

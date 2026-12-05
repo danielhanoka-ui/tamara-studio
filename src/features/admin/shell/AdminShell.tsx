@@ -19,7 +19,7 @@ const tabs = [
     href: "/admin/more",
     label: "עוד",
     icon: MoreIcon,
-    match: (p: string) => ["/admin/more", "/admin/materials", "/admin/customers", "/admin/messages", "/admin/settings"].some((x) => p.startsWith(x)),
+    match: (p: string) => ["/admin/more", "/admin/materials", "/admin/categories","/admin/customers", "/admin/messages", "/admin/settings"].some((x) => p.startsWith(x)),
   },
 ];
 
