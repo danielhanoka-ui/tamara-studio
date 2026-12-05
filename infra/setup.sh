@@ -272,6 +272,8 @@ done
 # The app may attach it to Cloud Tasks (OIDC) and may sign URLs as itself (signBlob).
 run "${G[@]}" iam service-accounts add-iam-policy-binding "$TASKS_SA" \
   --member="serviceAccount:$APP_SA" --role=roles/iam.serviceAccountUser
+# Token Creator on itself also lets the app sign its keyless Gmail delegation JWT (IAM Credentials signJwt,
+# GMAIL_DWD_SERVICE_ACCOUNT in apphosting.yaml); no service-account key is needed. Idempotent.
 run "${G[@]}" iam service-accounts add-iam-policy-binding "$APP_SA" \
   --member="serviceAccount:$APP_SA" --role=roles/iam.serviceAccountTokenCreator
 # Bucket access for the app, scoped to the two buckets.
@@ -474,6 +476,10 @@ cat <<EOF
  7. Vertex AI daily cap: Console > IAM & Admin > Quotas, lower the Vertex AI request quota.
  8. Gmail sending: Workspace Admin Console > Security > API controls > Domain-wide delegation, add the
     client ID of $APP_SA with the scope https://www.googleapis.com/auth/gmail.send only.
+    The client ID is the account's unique ID:
+      gcloud iam service-accounts describe $APP_SA --project=$GCP_PROJECT --format='value(oauth2ClientId)'
+    Keyless: the app signs the delegation JWT as itself (Token Creator binding, step 5), selected by
+    GMAIL_DWD_SERVICE_ACCOUNT=$APP_SA in apphosting.yaml. No key to create or store.
  9. When the site answers at $SITE_URL: resume the three Scheduler jobs
       for j in tamara-reminders tamara-digest tamara-nightly; do gcloud scheduler jobs resume \$j --location=$REGION --project=$GCP_PROJECT; done
 10. Create the Cloud Build trigger for pull requests (infra/README.md), then delete the setup key (docs/10.4).

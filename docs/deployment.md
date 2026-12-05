@@ -33,6 +33,15 @@ Each backend needs read access to every secret it uses:
 firebase apphosting:secrets:grantaccess rate-limit-salt --backend <backend-id>
 ```
 
+E-mail notifications use Gmail domain-wide delegation without a service-account key.
+`GMAIL_DWD_SERVICE_ACCOUNT` (plain value, `tamara-app@tamara-design.iam.gserviceaccount.com`) makes the runtime
+service account sign the delegation JWT through the IAM Credentials API (`signJwt`) and exchange it for a
+`gmail.send` token for `GMAIL_SENDER`. It needs `roles/iam.serviceAccountTokenCreator` of `tamara-app` on itself
+(granted by `infra/setup.sh`) and the account's client ID authorised in the Workspace Admin console (checklist
+item 8). The key-based variables (`GMAIL_DWD_CREDENTIALS_JSON`, or `GMAIL_SERVICE_ACCOUNT_EMAIL` with
+`GMAIL_SERVICE_ACCOUNT_PRIVATE_KEY`) still work and take precedence when set. The preview backend sets
+`GMAIL_DWD_SERVICE_ACCOUNT=off`, so it sends no e-mail.
+
 ## First-time project setup
 
 [`infra/setup.sh`](../infra/setup.sh) creates every cloud resource idempotently: APIs, Firestore databases with
@@ -104,5 +113,9 @@ in once as the owner. The `staff` record is deleted and the removed user loses a
 - Still to verify with live credentials before launch: Gmail delivery, Web Push, Printful, Vertex AI and real
   Google sign-in. Printful and reCAPTCHA secrets are placeholders, and the Printful webhook rejects the
   placeholder secret.
+- Gmail: production is configured for keyless delegation (`GMAIL_DWD_SERVICE_ACCOUNT`). No e-mail is sent until
+  `tamara-app` holds Token Creator on itself and the Workspace domain-wide delegation entry for its client ID
+  with scope `gmail.send` exists. Until then sends fail with `auth_failed`; the log line names the stage
+  (`sign_jwt 403`: IAM binding or API missing; `token_exchange 401 unauthorized_client`: Workspace entry missing).
 - Preview and production share the `tamara-app` service account; splitting and narrowing its roles is open.
 - Legal texts need a lawyer's sign-off; real product photographs and device testing are pending.

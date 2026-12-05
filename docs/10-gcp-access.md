@@ -23,6 +23,20 @@
 | 6 | מפתח API של Printful | Printful, ומשם ל־Secret Manager | שלב 3 |
 | 7 | התקנת האפליקציה במסך הבית ואישור התראות | הטלפון של תמרה | שלב 1 |
 
+**שליחת מייל בלי מפתח (פעולה 4).** אין צורך במפתח JSON, שמדיניות הארגון חוסמת ממילא. חשבון השירות של האתר,
+`tamara-app@tamara-design.iam.gserviceaccount.com`, חותם בעצמו על בקשת ההאצלה דרך IAM Credentials API
+(`signJwt`), לפי המשתנה `GMAIL_DWD_SERVICE_ACCOUNT` ב־`apphosting.yaml`. נדרשים שני דברים בלבד:
+
+1. הרשאת `roles/iam.serviceAccountTokenCreator` לחשבון על עצמו, והפעלת `iamcredentials.googleapis.com`
+   ו־`gmail.googleapis.com`. `infra/setup.sh` עושה את שניהם.
+2. ב־Workspace Admin Console: Security ← Access and data control ← API controls ← Domain-wide delegation ←
+   Add new. Client ID הוא המזהה הייחודי של החשבון:
+   `gcloud iam service-accounts describe tamara-app@tamara-design.iam.gserviceaccount.com --project=tamara-design --format='value(oauth2ClientId)'`.
+   היקף: `https://www.googleapis.com/auth/gmail.send` בלבד.
+
+סביבת התצוגה המקדימה לא שולחת מייל (`GMAIL_DWD_SERVICE_ACCOUNT=off` ב־`apphosting.preview.yaml`), כדי שפניות
+בדיקה לא יגיעו לתיבה של תמרה.
+
 ## 10.7 שאלות פתוחות
 
 - האם `tamara-design.biz` הוא גם הדומיין של האתר? התוכנית מניחה שכן.

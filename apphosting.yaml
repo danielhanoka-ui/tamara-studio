@@ -107,6 +107,19 @@ env:
   - variable: GMAIL_SENDER
     value: admin@tamara-design.biz
     availability: [RUNTIME]
+  # --- e-mail notifications, keyless Gmail domain-wide delegation (src/features/notifications/gmail.ts) ---
+  # The runtime service account signs the delegation JWT for this account through the IAM Credentials API
+  # (signJwt), so no service-account key exists anywhere. Not a secret. One-time setup, after which mail flows:
+  #   1. infra/setup.sh grants tamara-app roles/iam.serviceAccountTokenCreator on itself and enables
+  #      iamcredentials.googleapis.com and gmail.googleapis.com.
+  #   2. Workspace Admin console > Security > Access and data control > API controls > Domain-wide delegation >
+  #      Add new: client ID = the account's unique ID
+  #      (gcloud iam service-accounts describe tamara-app@tamara-design.iam.gserviceaccount.com
+  #       --project=tamara-design --format='value(oauth2ClientId)'), scope https://www.googleapis.com/auth/gmail.send
+  # Until step 2 is done every send fails with auth_failed (logged as token_exchange, unauthorized_client).
+  - variable: GMAIL_DWD_SERVICE_ACCOUNT
+    value: tamara-app@tamara-design.iam.gserviceaccount.com
+    availability: [RUNTIME]
 
   # GA4 measurement ID, public. Add once the property exists; until then analytics stays off.
   # - variable: NEXT_PUBLIC_GA_MEASUREMENT_ID
