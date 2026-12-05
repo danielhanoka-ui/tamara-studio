@@ -13,6 +13,7 @@ export const defaultSettings: Settings = {
   shipping: { cost: null },
   social: {},
   business: {},
+  legal: { approved: false, depositPercent: null },
 };
 
 /**

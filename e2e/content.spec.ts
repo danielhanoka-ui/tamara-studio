@@ -23,3 +23,12 @@ test("/terms states that the site is not a shop with a till", async ({ page }) =
   await page.goto("/terms");
   await expect(page.locator("main")).toContainText("האתר אינו חנות עם קופה");
 });
+
+test("unfilled placeholders stay marked, and the description says draft, until settings fill and approve them", async ({ page }) => {
+  await page.goto("/terms");
+  await expect(page.locator("main mark").filter({ hasText: "[שם העוסק המלא]" })).toHaveCount(1);
+  await expect(page.locator("main")).toContainText("עלות המשלוח: [עלות משלוח]. זמן אספקה משוער: [ימי אספקה], מיום המסירה לשילוח.");
+  await expect(page.locator('meta[name="description"]')).toHaveAttribute("content", "התקנון ותנאי השימוש באתר. טיוטה, ממתינה לאישור עורך דין.");
+  await page.goto("/delivery");
+  await expect(page.locator("main mark").filter({ hasText: "[ימי אספקה]" })).toHaveCount(1);
+});
