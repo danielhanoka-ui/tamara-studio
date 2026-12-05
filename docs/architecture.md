@@ -5,7 +5,8 @@ admin PWA and every API route from the same Cloud Run service. All state lives i
 (`tamara-design`, Firebase on the Blaze plan).
 
 The original planning document, in Hebrew, with cost estimates and the reasoning behind each service, is
-[06-architecture-gcp.md](06-architecture-gcp.md). This page describes what is built.
+[06-architecture-gcp.md](06-architecture-gcp.md). This page describes what is built. The same system in diagrams
+(route maps, sequences, topology, state machines) is the [system guide](system/README.md).
 
 ## Runtime components
 
@@ -16,9 +17,11 @@ The original planning document, in Hebrew, with cost estimates and the reasoning
 | Firestore `preview` | same project | Data for the preview backend |
 | Firebase Storage bucket | `<project>.firebasestorage.app` | Private uploads under `uploads/` (admin only) |
 | Media bucket | `<project>-media` | Resized images, served through `/api/media/[...path]` |
-| Cloud Tasks queue | `europe-west1` | Notifications, image processing, Printful submission |
-| Cloud Scheduler | three jobs | Reminders every 15 minutes, morning digest at 07:00, nightly retention at 03:00 |
+| Cloud Tasks queue `tamara-tasks` | `europe-west1` | Ready for notification, image and Printful tasks; no code enqueues tasks yet |
+| Cloud Scheduler | three jobs, `europe-west4` | Reminders every 15 minutes, morning digest at 07:00, nightly retention at 03:00 |
 | Secret Manager | | Admin allowlists, rate-limit salt, Printful and reCAPTCHA secrets, web config |
+| Firebase Cloud Messaging | | Web Push to the admin's registered devices |
+| Gmail API | Google Workspace | E-mail notifications, keyless domain-wide delegation as `tamara-app` |
 | Vertex AI | `europe-west4` | Product listing assistant in the admin |
 | Firebase Auth | | Google sign-in for staff |
 
@@ -29,11 +32,13 @@ the Admin SDK and are revalidated on demand when the admin changes a product (`/
 browser never talks to Firestore on public pages.
 
 **Inquiries.** `POST /api/inquiries` accepts a beacon from `navigator.sendBeacon`. The handler checks, in order:
-the body size cap, the JSON schema (`InquiryBeacon`), the `Origin` header, App Check (reCAPTCHA Enterprise,
-enforced when `APP_CHECK_ENFORCE=1`), and a per-client rate limit stored in `rateLimits` and keyed by a salted
-hash of the client address (`TRUSTED_PROXY_HOPS` decides which `X-Forwarded-For` entry is trusted). Product
-names and prices are resolved on the server from published products; the browser sends only IDs and choices.
-The inquiry is stored under the browser-drawn token, and a notification task is queued.
+the `Origin` header, the body size cap (16 KB), App Check (reCAPTCHA Enterprise, enforced when
+`APP_CHECK_ENFORCE=1`), the JSON schema (`InquiryBeacon`), an in-memory cap per instance, and a per-client rate
+limit stored in `rateLimits` and keyed by a salted hash of the client address (`TRUSTED_PROXY_HOPS` decides which
+`X-Forwarded-For` entry is trusted). Product names and prices are resolved on the server from published products;
+the browser sends only IDs and choices. The inquiry is stored under the browser-drawn token, and Tamara is
+notified directly from the same request (`notifyAdmin`, best effort: a failed notification never fails the
+inquiry).
 
 **Shared inquiry page.** `/i/{token}` renders the request for Tamara and provides the Open Graph image that
 WhatsApp shows in the chat preview. The 22-character token is the only key; there is no listing endpoint.
@@ -44,8 +49,9 @@ uses the client SDK directly, with live listeners, under the security rules. Sig
 domain: `next.config.ts` proxies `/__/auth/*` to `<project>.firebaseapp.com` so redirect sign-in survives
 storage partitioning on phones and in the installed PWA.
 
-**Media.** Uploads go to the private Firebase bucket. A Cloud Task (`/api/tasks/image`) produces AVIF and WebP
-variants with `sharp` into the media bucket. `/api/media/[...path]` streams them with long-lived cache headers,
+**Media.** Uploads go to the private Firebase bucket. Right after each upload the admin calls
+`POST /api/admin/images`, which produces AVIF and WebP variants with `sharp` into the media bucket and answers with
+the stored path and size (`/api/tasks/image` runs the same pipeline for Cloud Tasks). `/api/media/[...path]` streams them with long-lived cache headers,
 which keeps the bucket private under the organisation's domain-restricted sharing policy.
 
 **Background work.** `/api/tasks/*` routes accept only requests carrying a Google-signed OIDC token for
@@ -54,13 +60,17 @@ development a fixed header is accepted instead, never when `NODE_ENV=production`
 
 | Route | Trigger | Work |
 |---|---|---|
-| `/api/tasks/notify` | Cloud Tasks | Web Push to subscribed admin devices, Gmail message to Tamara |
+| `/api/tasks/notify` | Cloud Tasks (not enqueued yet) | Web Push to subscribed admin devices, Gmail message to Tamara |
 | `/api/tasks/reminders` | Scheduler, every 15 min | Unanswered inquiries, pending design approvals, upcoming deliveries |
 | `/api/tasks/digest` | Scheduler, 07:00 | Morning summary |
-| `/api/tasks/nightly` | Scheduler, 03:00 | Retention: close untouched WhatsApp inquiries after 7 days, delete untouched ones after 90 |
-| `/api/tasks/image` | Cloud Tasks | Image variants |
-| `/api/tasks/printful-submit` | Cloud Tasks | Submit an approved, paid order to Printful, once |
+| `/api/tasks/nightly` | Scheduler, 03:00 | Retention: close untouched WhatsApp inquiries after 7 days, delete untouched ones after 90, delete expired rate-limit counters; toggle seasonal `collections` by date |
+| `/api/tasks/image` | Cloud Tasks (not enqueued yet) | Image variants |
+| `/api/tasks/printful-submit` | Cloud Tasks (not enqueued yet) | Submit a queued order to Printful as a draft, once |
 | `/api/webhooks/printful` | Printful | Signed webhook; updates order state and tracking |
+
+Notifications (`notifyAdmin`, `src/features/notifications/notify.ts`) respect quiet hours and Shabbat mode from
+`settings/main`, send Web Push to every token on `staff/{uid}.pushTokens`, and send Gmail for the digest or when
+push is off or reached no device.
 
 `/api/health` returns 200 for uptime checks. It does not touch Firestore.
 
@@ -85,10 +95,10 @@ development a fixed header is accepted instead, never when `NODE_ENV=production`
 | `src/core/schemas` | Zod schemas for every document and request body; the single source of document shapes |
 | `src/core/data` | All server-side Firestore access, rate limiting, staff registry |
 | `src/core/auth`, `src/core/firebase` | Session handling, Admin and client SDK setup, auth proxy |
-| `src/core/tasks` | Cloud Tasks client and OIDC verification |
-| `src/features/*` | Feature modules: catalogue, inquiry, admin, media, notifications, printful, ai, consent, seo |
+| `src/core/tasks` | OIDC verification for `/api/tasks/*` |
+| `src/features/*` | Feature modules: catalogue, inquiry, admin, media, notifications, printful, ai, tasks, consent, seo, content |
 | `src/components/ui` | Design-system components (see [02-brand-design-system.md](02-brand-design-system.md)) |
-| `src/content` | Long-form Hebrew copy |
+| `src/content` | Long-form Hebrew copy: legal texts and the default site copy (`site-content.ts`) |
 
 ## Demo mode
 
