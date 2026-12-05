@@ -10,15 +10,16 @@ import { useMemo, useState } from "react";
 import type { Product, ProductStatus } from "@/core/schemas";
 import { Button, Chip, cx, FieldError, Notice, ProductCard } from "@/components/ui";
 import { useAdminData } from "../../data/live";
-import { duplicateProduct, saveProduct } from "../../data/products";
+import { deleteProduct, duplicateProduct, saveProduct } from "../../data/products";
 import { nowIso } from "../../data/base";
+import { canDeleteProduct } from "../../logic/catalog";
 import { productStatusLabel, productTypeChoice } from "../../logic/labels";
 import { draftErrors, draftFromProduct, effectiveSlug, emptyDraft, productFromDraft, type ProductDraft } from "../../logic/productDraft";
 import { cleanSlugInput } from "../../logic/slug";
 import { newId } from "../../logic/token";
 import { useFeedback } from "../../ui/feedback";
 import { ChoiceGroup, NumberField, Section, Switch, TextArea, TextField } from "../../ui/fields";
-import { ActionBar, DraftNotice, FormErrors, PageHeader } from "../../ui/layout";
+import { ActionBar, dangerButton, DraftNotice, FormErrors, PageHeader } from "../../ui/layout";
 import { usePhotoUrl } from "../../ui/Photo";
 import { useDraft } from "../../ui/useDraft";
 import { StatusBadge } from "./CatalogList";
@@ -101,6 +102,7 @@ export function ProductEditor({ product }: { product: Product | null }) {
   const [attempt, setAttempt] = useState(0);
   const [uploading, setUploading] = useState(false);
   const [saving, setSaving] = useState(false);
+  const [deleting, setDeleting] = useState(false);
   const [maxReached, setMaxReached] = useState(isNew ? 0 : 3);
 
   const takenSlugs = useMemo(() => new Set(products.filter((p) => p.id !== d.id).map((p) => p.slug)), [products, d.id]);
@@ -163,6 +165,28 @@ export function ProductEditor({ product }: { product: Product | null }) {
       router.push(`/admin/catalog/${id}`);
     } catch (e) {
       fb.failed(e);
+    }
+  }
+
+  async function remove() {
+    if (!product || !canDeleteProduct(product)) return;
+    const ok = await fb.confirm({
+      title: `למחוק את ״${product.name}״?`,
+      body: "המוצר יימחק מהקטלוג ואי אפשר יהיה לשחזר אותו. פניות והזמנות שכבר התקבלו עליו יישארו, עם שם המוצר.",
+      confirm: "למחוק את המוצר",
+      danger: true,
+    });
+    if (!ok) return;
+    setDeleting(true);
+    try {
+      // The live list drops the product at once; go to the catalog without waiting for the server's answer.
+      const pending = deleteProduct(product);
+      draft.clear();
+      router.replace("/admin/catalog");
+      fb.saved(await pending, "המוצר נמחק");
+    } catch (e) {
+      fb.failed(e);
+      setDeleting(false);
     }
   }
 
@@ -287,8 +311,17 @@ export function ProductEditor({ product }: { product: Product | null }) {
             ) : null}
           </Section>
 
-          {categories.length ? (
-            <Section title="קטגוריות">
+          <Section
+            title="קטגוריות"
+            aside={
+              categories.length ? (
+                <Button href={`/admin/categories?product=${product ? product.id : "new"}`} variant="ghost">
+                  ניהול הקטגוריות
+                </Button>
+              ) : undefined
+            }
+          >
+            {categories.length ? (
               <div className="flex flex-wrap gap-3" role="group" aria-label="קטגוריות">
                 {categories.map((c) => {
                   const on = d.categoryIds.includes(c.id);
@@ -299,9 +332,16 @@ export function ProductEditor({ product }: { product: Product | null }) {
                   );
                 })}
               </div>
-              <Switch label="להציג בעמוד הבית" checked={d.featured} onChange={(featured) => set({ featured })} />
-            </Section>
-          ) : null}
+            ) : (
+              <div className="flex flex-col items-start gap-2">
+                <p className="text-fg-2">עוד אין קטגוריות. בלעדיהן המוצר מופיע רק בעמוד ״כל העבודות״.</p>
+                <Button href={`/admin/categories?new=1&product=${product ? product.id : "new"}`} variant="secondary" size="sm">
+                  להוסיף קטגוריה
+                </Button>
+              </div>
+            )}
+            <Switch label="להציג בעמוד הבית" checked={d.featured} onChange={(featured) => set({ featured })} />
+          </Section>
         </div>
       ) : null}
 
@@ -365,6 +405,17 @@ export function ProductEditor({ product }: { product: Product | null }) {
               לראות באתר
             </Button>
           ) : null}
+          <div className="mt-4 flex w-full flex-col items-start gap-2 border-t border-line pt-6">
+            {canDeleteProduct(product) ? (
+              <Button variant="secondary" size="sm" className={dangerButton} disabled={deleting} onClick={remove} data-testid="delete-product">
+                מחיקת המוצר
+              </Button>
+            ) : (
+              <p className="text-small text-fg-2" data-testid="delete-product-hint">
+                כדי למחוק את המוצר, קודם מסתירים אותו מהאתר (בשלב ״תצוגה ופרסום״).
+              </p>
+            )}
+          </div>
         </div>
       ) : null}
     </>

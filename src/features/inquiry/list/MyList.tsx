@@ -13,7 +13,7 @@ import { hintMessage, NOTE_MAX, toInquiryItems, type WishlistItem } from "@/feat
 import type { ReplySettings } from "@/features/inquiry/reply-time";
 
 /** The /list page body (docs/01 section 1.6, "הרשימה שלי"). One primary button: send the whole list. */
-export function MyList({ reply }: { reply?: ReplySettings }) {
+export function MyList({ reply, live }: { reply?: ReplySettings; live?: Record<string, string> }) {
   const list = useWishlist();
   const inquiryItems = useMemo(() => toInquiryItems(list.items), [list.items]);
 
@@ -42,7 +42,7 @@ export function MyList({ reply }: { reply?: ReplySettings }) {
         <>
           <ul className="flex flex-col border-t border-line" aria-label="הפריטים ברשימה">
             {list.items.map((item) => (
-              <ListRow key={item.productId} item={item} onRemove={() => list.remove(item.productId)} onNote={(n) => list.updateNote(item.productId, n)} />
+              <ListRow key={item.productId} item={item} live={live} onRemove={() => list.remove(item.productId)} onNote={(n) => list.updateNote(item.productId, n)} />
             ))}
           </ul>
           <div className="flex flex-col gap-6">
@@ -55,24 +55,32 @@ export function MyList({ reply }: { reply?: ReplySettings }) {
   );
 }
 
-function ListRow({ item, onRemove, onNote }: { item: WishlistItem; onRemove: () => void; onNote: (note: string) => void }) {
+/**
+ * `live` maps the ids of the products on the site now to their current address. A saved item whose product
+ * was hidden or deleted since is shown without a link (it would lead to "not found"); it can still be sent to
+ * Tamara, by name. Without `live` (the catalog could not be read) every item keeps its saved link.
+ */
+function ListRow({ item, live, onRemove, onNote }: { item: WishlistItem; live?: Record<string, string>; onRemove: () => void; onNote: (note: string) => void }) {
   const noteId = `note-${item.productId}`;
   const choices = Object.entries(item.choices).filter(([, v]) => v.trim() !== "");
   const sample = item.image?.path.startsWith("/graphics/sample/");
+  const gone = live !== undefined && !Object.hasOwn(live, item.productId);
+  const slug = gone ? undefined : (live?.[item.productId] ?? item.productSlug);
   return (
     <li className="grid grid-cols-[5rem_1fr] items-start gap-x-5 border-b border-line py-6" data-testid="list-row">
       <Plate image={item.image} aspect="4 / 5" width={80} height={100} sizes="80px" sample={false} />
       <div className="flex min-w-0 flex-col gap-3">
         <div className="flex flex-col gap-1">
           <h2 className="font-display text-lead leading-snug font-semibold text-fg">
-            {item.productSlug ? (
-              <Link href={`/p/${item.productSlug}`} className="underline-offset-4 hover:underline">
+            {slug ? (
+              <Link href={`/p/${slug}`} className="underline-offset-4 hover:underline">
                 {item.productName}
               </Link>
             ) : (
               item.productName
             )}
           </h2>
+          {gone ? <p className="text-small text-fg-2">הפריט כבר לא מוצג באתר. אפשר עדיין לשאול עליו את תמרה.</p> : null}
           {choices.length ? (
             <p className="text-small text-fg-2">
               {choices.map(([k, v], i) => (

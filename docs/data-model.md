@@ -44,7 +44,16 @@ preview backend, selected by `NEXT_PUBLIC_FIRESTORE_DATABASE_ID`.
 
 ### categories, materials
 
-`categories`: `slug`, `name`, `blurb`, `sort`.
+`categories`: `slug`, `name`, `blurb`, `sort`. Managed on the admin's "קטגוריות" screen (`/admin/categories`). The
+document id is the slug at creation and never changes, so a new slug leaves product references intact; the old
+`/c/<slug>` then answers 404. Deleting a category removes its id from every product's `categoryIds` in the same
+batch. The home page bands look categories up by the ids `home-decor` and `judaica`, whose slug the screen keeps
+fixed.
+
+Products: only a `draft` or `hidden` product can be deleted (a published one is hidden first). Inquiry and order
+items keep their `productName` snapshot; the shared inquiry page and "my list" link a product only while it is
+published. Its photos stay in storage (no server route deletes media variants, and duplicates share photos);
+the private originals expire with the uploads bucket's 30-day lifecycle.
 `materials`: `name`, `kind` (`pigment`, `metallic`, `glitter`, `leaf`), `color` (hex), `available`, `sort`. A
 colour marked unavailable disappears from every product page at once.
 
@@ -95,7 +104,7 @@ placeholders (`src/content/placeholders.ts`) and, once `approved`, removes the d
 
 ### events (audit log)
 
-`entity`, `entityId`, `action`, `by { uid, email? }`, `at`, `changes[] { field, from?, to? }`, `detail`.
+`entity` (`order`, `inquiry`, `customer`, `product`, `category`, `material`, `settings`, `template`), `entityId`, `action`, `by { uid, email? }`, `at`, `changes[] { field, from?, to? }`, `detail`.
 
 ### rateLimits, staff
 

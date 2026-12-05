@@ -105,8 +105,9 @@ export default async function InquiryPage({ params }: Params) {
                 <Plate image={image} aspect="4 / 5" width={100} height={125} sizes="100px" sample={false} />
                 <div className="flex min-w-0 flex-col gap-3">
                   <h2 className="font-display text-lead leading-snug font-semibold text-fg">
-                    {item.productSlug ? (
-                      <Link href={`/p/${item.productSlug}`} className="underline-offset-4 hover:underline">
+                    {/* Linked only while the product is on the site, at its current address; a hidden or deleted one keeps its name as text. */}
+                    {item.productId && products.has(item.productId) ? (
+                      <Link href={`/p/${products.get(item.productId)!.slug}`} className="underline-offset-4 hover:underline">
                         {item.productName}
                       </Link>
                     ) : (

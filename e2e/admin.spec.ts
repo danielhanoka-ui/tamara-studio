@@ -420,6 +420,7 @@ test("every other admin screen passes axe", async ({ page }) => {
     ["/admin/orders", "הזמנות"],
     ["/admin/catalog", "קטלוג"],
     ["/admin/more", "עוד"],
+    ["/admin/categories", "קטגוריות"],
     ["/admin/messages", "הודעות מוכנות"],
     ["/admin/settings", "הגדרות"],
   ] as const) {
