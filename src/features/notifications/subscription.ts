@@ -3,7 +3,7 @@ import { NextResponse } from "next/server";
 import { z } from "zod";
 import { allowedOrigins, isAllowedOrigin, roles, type Role } from "@/core/auth/allowlist";
 import { site } from "@/core/site";
-import { addStaffPushToken, removeStaffPushToken } from "./push";
+import { addStaffPushToken, removeStaffPushToken, sendPushToStaffMember, type PushPayload, type PushResult } from "./push";
 
 export const PushSubscriptionBody = z.object({
   token: z.string().trim().min(10).max(4096),
@@ -13,7 +13,16 @@ export type PushSubscriptionDeps = {
   getUser: () => Promise<{ uid: string; role: Role } | null>;
   addToken?: (uid: string, token: string) => Promise<void>;
   removeToken?: (uid: string, token: string) => Promise<void>;
+  sendTest?: (uid: string, payload: PushPayload) => Promise<PushResult>;
   origins?: readonly string[];
+};
+
+/** What the test notification says (Settings, "שליחת התראת בדיקה"). Opens the settings screen on tap. */
+export const TEST_PUSH: PushPayload = {
+  title: "תמרה · התראת בדיקה",
+  body: "ההתראות מגיעות לטלפון הזה. פנייה חדשה תופיע כך.",
+  url: "/admin/settings",
+  tag: "push-test",
 };
 
 const noStore = { "cache-control": "no-store" };
@@ -78,6 +87,30 @@ export async function handlePushUnsubscribe(request: Request, deps: PushSubscrip
     return NextResponse.json({ ok: true }, { headers: noStore });
   } catch (e) {
     console.error("[admin/push-subscription] remove failed", e instanceof Error ? e.name : "unknown");
+    return NextResponse.json({ error: "internal" }, { status: 500, headers: noStore });
+  }
+}
+
+/**
+ * `POST /api/admin/push-test`: sends a test notification to the signed-in staff member's own devices, so Tamara
+ * can check on her phone that push works. Ignores quiet hours and the push switch in settings: it is an explicit
+ * check. Same Origin and session checks as the subscription routes.
+ *
+ * 200 `{ ok, sent, failed }` when at least one device accepted it; 409 `no_devices` when none is registered;
+ * 502 `not_delivered` when every device refused it (refused tokens are pruned); 503 `demo_mode`.
+ */
+export async function handlePushTest(request: Request, deps: PushSubscriptionDeps): Promise<Response> {
+  const auth = await authorizeAdmin(request, deps);
+  if (!auth.ok) return auth.response;
+
+  try {
+    const result = await (deps.sendTest ?? sendPushToStaffMember)(auth.uid, TEST_PUSH);
+    if (result.skipped === "demo_mode") return NextResponse.json({ error: "demo_mode" }, { status: 503, headers: noStore });
+    if (result.skipped === "no_tokens") return NextResponse.json({ error: "no_devices" }, { status: 409, headers: noStore });
+    if (result.sent === 0) return NextResponse.json({ error: "not_delivered" }, { status: 502, headers: noStore });
+    return NextResponse.json({ ok: true, sent: result.sent, failed: result.failed }, { headers: noStore });
+  } catch (e) {
+    console.error("[admin/push-test] failed", e instanceof Error ? e.name : "unknown");
     return NextResponse.json({ error: "internal" }, { status: 500, headers: noStore });
   }
 }

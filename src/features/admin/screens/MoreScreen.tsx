@@ -5,9 +5,11 @@ import { PageHeader, RowLink, rowList } from "../ui/layout";
 
 const links = [
   { href: "/admin/materials", title: "לוח הגוונים", hint: "פיגמנטים, מתכתיים, נצנצים ועלים; זמין או לא" },
+  { href: "/admin/categories", title: "קטגוריות", hint: "איך הקטלוג באתר מסודר: שמות, כתובות וסדר" },
   { href: "/admin/customers", title: "לקוחות", hint: "חיפוש לפי שם או טלפון, הזמנות קודמות" },
   { href: "/admin/messages", title: "הודעות מוכנות", hint: "הנוסחים שנשלחים ללקוחות בוואטסאפ" },
   { href: "/admin/settings", title: "הגדרות", hint: "שעות, חופשה, קיבולת, התראות, משלוחים" },
+  { href: "/admin/more/content", title: "תוכן האתר", hint: "דף הבית, הסיפור שלי, שאלות נפוצות, טיפול ושמירה" },
 ];
 
 export function MoreScreen({ email, signOut }: { email: string; signOut: React.ReactNode }) {

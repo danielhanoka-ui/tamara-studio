@@ -249,6 +249,19 @@ export const Settings = z.object({
   shipping: z.object({ cost: z.number().nonnegative().nullable().default(null), daysText: z.string().max(60).optional() }),
   social: z.object({ instagram: z.string().url().optional(), tiktok: z.string().url().optional(), whatsappChannel: z.string().url().optional() }).default({}),
   business: z.object({ legalName: z.string().optional(), taxId: z.string().optional(), postalAddress: z.string().optional() }).default({}),
+  /**
+   * Values for the legal pages' placeholders (src/content/placeholders.ts) and whether a lawyer approved the
+   * texts. Defaulted, so a settings document saved before these fields existed still parses.
+   */
+  legal: z
+    .object({
+      approved: z.boolean().default(false),
+      depositPercent: z.number().min(0).max(100).nullable().default(null),
+      auditDate: z.string().date().optional(),
+      auditorName: z.string().max(80).optional(),
+      updatedDate: z.string().date().optional(),
+    })
+    .default({ approved: false, depositPercent: null }),
 });
 
 /* ---------- audit log ---------- */
@@ -260,7 +273,7 @@ export const Settings = z.object({
  */
 export const AdminEvent = z.object({
   id,
-  entity: z.enum(["order", "inquiry", "customer", "product", "material", "settings", "template"]),
+  entity: z.enum(["order", "inquiry", "customer", "product", "category", "material", "settings", "template", "content"]),
   entityId: id,
   action: z.string().min(1).max(40),
   by: z.object({ uid: z.string().max(128), email: z.string().max(200).optional() }),
@@ -343,4 +356,8 @@ export const collections = {
   events: "events",
   rateLimits: "rateLimits",
   staff: "staff",
+  /** Editable site copy, one document per page (./content.ts). */
+  content: "content",
 } as const;
+
+export * from "./content";

@@ -35,6 +35,9 @@ export default defineConfig({
       NEXT_PUBLIC_FIREBASE_AUTH_EMULATOR_HOST: "127.0.0.1:9099",
       NEXT_PUBLIC_FIREBASE_FIRESTORE_EMULATOR_HOST: "127.0.0.1:8080",
       NEXT_PUBLIC_FIREBASE_STORAGE_EMULATOR_HOST: "127.0.0.1:9199",
+      // The launch switch (src/features/seo/indexing.ts) is off unless set; e2e/consent-seo.spec.ts checks the
+      // launched robots.txt. The off state is covered by src/features/seo/*.test.ts.
+      SITE_INDEXING: "on",
     },
   },
 });

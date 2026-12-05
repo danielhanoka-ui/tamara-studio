@@ -31,6 +31,7 @@ export {
   type RateLimitPolicy,
 } from "@/core/data/rate-limit";
 export { deleteStaffMember, listStaffMembers, upsertStaffMember, type StaffRecord } from "@/core/data/staff";
+export { getPageContent } from "@/core/data/content";
 
 function parseAll<T>(schema: { safeParse: (v: unknown) => { success: true; data: T } | { success: false; error: unknown } }, docs: FirebaseFirestore.QueryDocumentSnapshot[], label: string): T[] {
   const out: T[] = [];

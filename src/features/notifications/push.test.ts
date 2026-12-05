@@ -1,10 +1,12 @@
 import type { BatchResponse, MulticastMessage } from "firebase-admin/messaging";
 import { describe, expect, it, vi } from "vitest";
 import {
+  absolutePushLink,
   addStaffPushToken,
   isInvalidTokenErrorCode,
   removeStaffPushToken,
   sendPushToStaff,
+  sendPushToStaffMember,
   type PushMessaging,
   type PushTokenRemoval,
   type PushTokenStore,
@@ -95,7 +97,7 @@ describe("notifications/push", () => {
         inquiryCode: "TM-4K7Q",
         tag: "inquiry-TM-4K7Q",
       },
-      { store, messaging, demoMode: false },
+      { store, messaging, demoMode: false, siteUrl: "https://tamara-design.biz" },
     );
 
     expect(res).toEqual({ attempted: 4, sent: 1, failed: 3, pruned: 2 });
@@ -103,7 +105,10 @@ describe("notifications/push", () => {
     expect(sentMessages[0]?.tokens).toEqual(["tok-valid", "tok-unregistered", "tok-transient", "tok-invalid"]);
     expect(sentMessages[0]?.webpush?.notification?.dir).toBe("rtl");
     expect(sentMessages[0]?.webpush?.notification?.lang).toBe("he");
-    expect(sentMessages[0]?.webpush?.fcmOptions?.link).toBe("/admin/inquiries");
+    // FCM refuses a relative link; the service worker reads the relative path from `data.url`.
+    expect(sentMessages[0]?.webpush?.fcmOptions?.link).toBe("https://tamara-design.biz/admin/inquiries");
+    expect(sentMessages[0]?.webpush?.notification?.title).toBe("פנייה חדשה מהאתר");
+    expect(sentMessages[0]?.webpush?.notification?.tag).toBe("inquiry-TM-4K7Q");
     expect(sentMessages[0]?.data).toEqual({
       url: "/admin/inquiries",
       inquiryCode: "TM-4K7Q",
@@ -178,5 +183,54 @@ describe("notifications/push", () => {
     await removeStaffPushToken("u1", "  tok-abc-12345  ", store);
     expect(store.added).toEqual([{ uid: "u1", token: "tok-abc-12345" }]);
     expect(store.removed).toEqual([{ uid: "u1", token: "tok-abc-12345" }]);
+  });
+
+  it("builds an absolute HTTPS link for FCM, and none without an HTTPS origin", () => {
+    expect(absolutePushLink("/admin/inquiries", "https://tamara-design.biz")).toBe("https://tamara-design.biz/admin/inquiries");
+    expect(absolutePushLink("/admin", "http://localhost:3000")).toBeUndefined();
+    expect(absolutePushLink("/admin", "not a url")).toBeUndefined();
+  });
+
+  it("leaves fcmOptions out when the site has no HTTPS origin", async () => {
+    const store = mockStore([{ uid: "tamara", tokens: ["tok-1"] }]);
+    const sent: MulticastMessage[] = [];
+    const messaging: PushMessaging = {
+      async sendEachForMulticast(message) {
+        sent.push(message);
+        return { successCount: 1, failureCount: 0, responses: [{ success: true, messageId: "m" }] } as BatchResponse;
+      },
+    };
+    await sendPushToStaff({ title: "t", body: "b", url: "/admin" }, { store, messaging, demoMode: false, siteUrl: "http://localhost:3000" });
+    expect(sent[0]?.webpush?.fcmOptions).toBeUndefined();
+    expect(sent[0]?.data).toEqual({ url: "/admin" });
+  });
+
+  it("sends a test push to one staff member's devices only", async () => {
+    const store = mockStore([
+      { uid: "tamara", tokens: ["tok-phone", "tok-shared"] },
+      { uid: "support", tokens: ["tok-other", "tok-shared"] },
+    ]);
+    const sent: MulticastMessage[] = [];
+    const messaging: PushMessaging = {
+      async sendEachForMulticast(message) {
+        sent.push(message);
+        return {
+          successCount: 1,
+          failureCount: 1,
+          responses: [
+            { success: true, messageId: "m" },
+            { success: false, error: { code: "messaging/registration-token-not-registered", message: "gone" } as never },
+          ],
+        } as BatchResponse;
+      },
+    };
+    const res = await sendPushToStaffMember("tamara", { title: "בדיקה", body: "b", url: "/admin/settings" }, { store, messaging, demoMode: false });
+    expect(sent[0]?.tokens).toEqual(["tok-phone", "tok-shared"]);
+    expect(res).toEqual({ attempted: 2, sent: 1, failed: 1, pruned: 1 });
+    // Only the member's own record is pruned, even for a token another record shares.
+    expect(store.pruned).toEqual([{ uid: "tamara", tokens: ["tok-shared"] }]);
+
+    const none = await sendPushToStaffMember("nobody", { title: "בדיקה", body: "b", url: "/admin" }, { store, messaging, demoMode: false });
+    expect(none.skipped).toBe("no_tokens");
   });
 });

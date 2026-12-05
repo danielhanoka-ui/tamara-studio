@@ -30,6 +30,10 @@ GCP_PROJECT=tamara-design ADMIN_EMAILS=admin@tamara-design.biz infra/setup.sh
 בסוף ההרצה מודפסת רשימה ממוספרת של מה שדורש אדם בדפדפן: חיבור GitHub ל־App Hosting, הדומיין, הפעלת
 כניסה עם Google, האצלת סמכות ב־Workspace ועוד.
 
+שליחת המייל (Gmail API) לא דורשת מפתח של חשבון שירות: `tamara-app` חותם בעצמו דרך IAM Credentials API, והסקריפט
+נותן לו את ההרשאה לכך. נשאר רק להוסיף את מזהה הלקוח שלו ב־Domain-wide delegation של Workspace, בהיקף
+`gmail.send` (סעיף 8 ברשימה, ומסמך 10 פעולה 4).
+
 ## סביבת תצוגה מקדימה
 
 ה־backend השני ב־App Hosting (ענף `develop`) נוצר עם שם הסביבה `preview`, ואז App Hosting ממזג את

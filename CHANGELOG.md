@@ -10,6 +10,30 @@ numbers do not follow the order of the work:
 | `TAMARA 4` | Full source as of 1 December, 10:13 | 0.3.0 |
 | `TAMARA 3` | Full source as of 1 December, 18:07 | 1.0.0 |
 
+## [Unreleased]
+
+### Added
+- Admin Web Push activated from the browser: "enable notifications on this phone" in Settings, a test
+  notification (`POST /api/admin/push-test`), token refresh on load and removal on sign-out, and an iPhone hint
+  for the installed app. Needs `NEXT_PUBLIC_FIREBASE_VAPID_KEY`.
+- Keyless Gmail delegation: the runtime service account signs the delegation JWT through the IAM Credentials
+  API (`GMAIL_DWD_SERVICE_ACCOUNT`), so no service-account key is needed. Off on preview.
+- `SITE_INDEXING` launch switch: off blocks crawlers in `robots.txt` and adds `noindex` to every page and
+  response. Off in production until launch, always off on preview.
+- Categories screen in the admin: add, edit, reorder, delete (removing the category from its products), and a
+  one-tap action that creates the two categories the home page and menu link to (`home-decor`, `judaica`).
+- Deleting a draft or hidden product. `/i/[token]` and "my list" show a removed product without a dead link.
+- "תוכן האתר" screen: home headline and intro, the story and materials, FAQ answers, the care table, stored in
+  `content/{home,about,faq,care}` with the previous texts as defaults. Unanswered FAQ questions are hidden.
+- Legal pages fill their placeholders from settings (business details, shipping, deposit, dates); a
+  lawyer-approval switch in Settings removes the draft banner.
+- `docs/handover.md`: everything left before handing the site over.
+
+### Fixed
+- Web Push sent a relative `fcmOptions.link`, which FCM rejects; it now sends an absolute HTTPS link.
+- 1.0.0 listed Web Push and Gmail as wired, but the admin never registered a push token and no Gmail
+  credentials were configured in `apphosting.yaml`.
+
 ## [1.0.0] - 2026-12-01
 
 Production backend on Google Cloud.

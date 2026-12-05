@@ -21,6 +21,14 @@ env:
     availability: [BUILD, RUNTIME]
   # GCLOUD_PROJECT is provided by the platform.
 
+  # --- search engines (src/features/seo/indexing.ts) ---
+  # Launch switch. "off": robots.txt disallows everything and every page and response says noindex, nofollow.
+  # Flip to "on" at launch, after real products and lawyer-approved legal texts are in.
+  # BUILD as well: the headers and robots.txt are fixed when the app is built.
+  - variable: SITE_INDEXING
+    value: "off"
+    availability: [BUILD, RUNTIME]
+
   # --- admin sign-in (src/core/auth) ---
   - variable: ADMIN_EMAILS
     secret: admin-emails
@@ -107,6 +115,26 @@ env:
   - variable: GMAIL_SENDER
     value: admin@tamara-design.biz
     availability: [RUNTIME]
+  # --- e-mail notifications, keyless Gmail domain-wide delegation (src/features/notifications/gmail.ts) ---
+  # The runtime service account signs the delegation JWT for this account through the IAM Credentials API
+  # (signJwt), so no service-account key exists anywhere. Not a secret. One-time setup, after which mail flows:
+  #   1. infra/setup.sh grants tamara-app roles/iam.serviceAccountTokenCreator on itself and enables
+  #      iamcredentials.googleapis.com and gmail.googleapis.com.
+  #   2. Workspace Admin console > Security > Access and data control > API controls > Domain-wide delegation >
+  #      Add new: client ID = the account's unique ID
+  #      (gcloud iam service-accounts describe tamara-app@tamara-design.iam.gserviceaccount.com
+  #       --project=tamara-design --format='value(oauth2ClientId)'), scope https://www.googleapis.com/auth/gmail.send
+  # Until step 2 is done every send fails with auth_failed (logged as token_exchange, unauthorized_client).
+  - variable: GMAIL_DWD_SERVICE_ACCOUNT
+    value: tamara-app@tamara-design.iam.gserviceaccount.com
+    availability: [RUNTIME]
+
+  # Web Push VAPID public key for the admin (src/features/admin/notifications.ts), public by design. Generate it in
+  # Firebase console > Project settings > Cloud Messaging > Web Push certificates, then uncomment. Until then the
+  # admin's Settings screen says push is not set up and the build is unaffected. BUILD: inlined in the bundle.
+  # - variable: NEXT_PUBLIC_FIREBASE_VAPID_KEY
+  #   value: B...
+  #   availability: [BUILD, RUNTIME]
 
   # GA4 measurement ID, public. Add once the property exists; until then analytics stays off.
   # - variable: NEXT_PUBLIC_GA_MEASUREMENT_ID

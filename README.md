@@ -257,12 +257,12 @@ docs/                  product plan, architecture, data model, deployment, legal
 
 | Layer | Tooling | Tests |
 |---|---|---|
-| Unit | Vitest | 370 passing, 3 skipped |
-| Security rules | Firestore and Storage emulators | 23 |
+| Unit | Vitest | 491 passing, 3 skipped |
+| Security rules | Firestore and Storage emulators | 32 |
 | Media pipeline | Storage emulator | 3 |
-| End-to-end | Playwright at 360px and 1280px, axe-core on every screen | 85 |
+| End-to-end | Playwright at 360px and 1280px, axe-core on every screen | 92 |
 
-Counts for the emulator and Playwright suites are from the last full run (1 December 2026). Style guards
+Counts for the emulator and Playwright suites are from the last full run (5 December 2026). Style guards
 (`src/components/ui/guard.test.ts`, `src/features/guard.test.ts`) fail the unit tests on physical CSS
 directions, hex colours, shadows, gradients and other breaches of the design contract.
 
@@ -298,6 +298,7 @@ Runbook: [docs/deployment.md](docs/deployment.md).
 | [Product plan](docs/01-strategy-and-ux.md) | Strategy, UX and page-by-page spec (Hebrew), with docs 02 to 10 |
 | [Design contract](docs/02-brand-design-system.md) | Palette, type, components and rules for every screen |
 | [Legal drafts](docs/legal/README.md) | Terms, returns, privacy, accessibility and consent texts (Hebrew, pending legal review) |
+| [Hand-over](docs/handover.md) | Everything left before handing the site to Tamara (Hebrew) |
 | [Changelog](CHANGELOG.md) | Version history |
 
 Original artwork, raw illustration sheets and the first prototype are attached to the

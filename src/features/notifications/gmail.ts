@@ -1,9 +1,17 @@
 import "server-only";
-import { JWT } from "google-auth-library";
+import { GoogleAuth, JWT } from "google-auth-library";
 
 export const GMAIL_SEND_SCOPE = "https://www.googleapis.com/auth/gmail.send";
 export const GMAIL_SEND_ENDPOINT = "https://gmail.googleapis.com/gmail/v1/users/me/messages/send";
 export const DEFAULT_GMAIL_SENDER = "admin@tamara-design.biz";
+export const IAM_CREDENTIALS_ENDPOINT = "https://iamcredentials.googleapis.com/v1";
+export const GOOGLE_TOKEN_ENDPOINT = "https://oauth2.googleapis.com/token";
+const JWT_BEARER_GRANT = "urn:ietf:params:oauth:grant-type:jwt-bearer";
+const CLOUD_PLATFORM_SCOPE = "https://www.googleapis.com/auth/cloud-platform";
+/** The token endpoint accepts DWD assertions valid for at most one hour. */
+const DWD_ASSERTION_LIFETIME_S = 3600;
+/** Cached access tokens are replaced this long before they expire. */
+const TOKEN_REFRESH_MARGIN_MS = 5 * 60 * 1000;
 
 export type GmailMessageInput = {
   to: string;
@@ -28,7 +36,44 @@ export type GmailDeps = {
   fetch?: typeof globalThis.fetch;
   sender?: string;
   env?: Record<string, string | undefined>;
+  /** Keyless path: ADC-authorised client for `signJwt` (default: `GoogleAuth` with the cloud-platform scope). */
+  iam?: IamRequester;
+  /** Clock in milliseconds (default `Date.now`), for the JWT claims and the token cache. */
+  now?: () => number;
 };
+
+/** Keyless DWD: the runtime identity (ADC) signs the delegation JWT for this service account through IAM. */
+export type GmailKeylessConfig = {
+  serviceAccount: string;
+  subject: string;
+};
+
+export type GmailAuthConfig =
+  | { mode: "key"; credentials: GmailDwdCredentials }
+  | { mode: "keyless"; keyless: GmailKeylessConfig };
+
+/** The slice of `GoogleAuth` used for the ADC-authorised IAM Credentials call. */
+export type IamRequester = {
+  request<T>(opts: { url: string; method: "POST"; data: Record<string, unknown> }): Promise<{ data: T }>;
+};
+
+/**
+ * Token acquisition failure with diagnostics that are safe to log: the stage, the HTTP status and, from the
+ * token endpoint, its OAuth error code (e.g. `unauthorized_client` while the Workspace delegation is missing).
+ */
+export class GmailAuthError extends Error {
+  readonly stage: "sign_jwt" | "token_exchange";
+  readonly status?: number;
+  readonly code?: string;
+
+  constructor(stage: "sign_jwt" | "token_exchange", status?: number, code?: string) {
+    super(`gmail dwd ${stage} failed`);
+    this.name = "GmailAuthError";
+    this.stage = stage;
+    this.status = status;
+    this.code = code;
+  }
+}
 
 /** Strips CR/LF to prevent RFC 2822 header injection. */
 function sanitizeHeaderValue(value: string): string {
@@ -147,10 +192,134 @@ export function readGmailDwdCredentials(env: Record<string, string | undefined> 
   return null;
 }
 
-async function fetchDwdAccessToken(env: Record<string, string | undefined>): Promise<string | null> {
-  const creds = readGmailDwdCredentials(env);
-  if (!creds) return null;
+/**
+ * Reads the keyless DWD configuration: `GMAIL_DWD_SERVICE_ACCOUNT` names the delegated service account (on App
+ * Hosting the runtime account itself). Anything that is not an e-mail address (empty, `off`) disables it.
+ */
+export function readGmailKeylessConfig(env: Record<string, string | undefined> = process.env): GmailKeylessConfig | null {
+  const serviceAccount = env.GMAIL_DWD_SERVICE_ACCOUNT?.trim();
+  if (!serviceAccount || !isValidEmailAddress(serviceAccount)) return null;
+  return {
+    serviceAccount,
+    subject: sanitizeHeaderValue(env.GMAIL_SENDER || DEFAULT_GMAIL_SENDER),
+  };
+}
 
+/**
+ * Picks the DWD credential source. Precedence: key JSON > key e-mail + private key > keyless (IAM signJwt).
+ * Returns null when none is configured.
+ */
+export function resolveGmailAuthConfig(env: Record<string, string | undefined> = process.env): GmailAuthConfig | null {
+  const credentials = readGmailDwdCredentials(env);
+  if (credentials) return { mode: "key", credentials };
+  const keyless = readGmailKeylessConfig(env);
+  if (keyless) return { mode: "keyless", keyless };
+  return null;
+}
+
+type CachedToken = { token: string; expiresAt: number };
+const tokenCache = new Map<string, CachedToken>();
+const pendingTokens = new Map<string, Promise<CachedToken>>();
+let defaultIam: IamRequester | null = null;
+
+/** Drops cached keyless access tokens (tests; also after Gmail rejects a token). */
+export function resetGmailTokenCache(): void {
+  tokenCache.clear();
+  pendingTokens.clear();
+}
+
+function getDefaultIam(): IamRequester {
+  defaultIam ??= new GoogleAuth({ scopes: [CLOUD_PLATFORM_SCOPE] });
+  return defaultIam;
+}
+
+function httpStatusOf(e: unknown): number | undefined {
+  if (typeof e !== "object" || e === null) return undefined;
+  const err = e as { status?: unknown; response?: { status?: unknown } };
+  const status = typeof err.status === "number" ? err.status : err.response?.status;
+  return typeof status === "number" ? status : undefined;
+}
+
+/** Signs the DWD assertion as the service account (IAM Credentials `signJwt`) and exchanges it for a token. */
+async function mintKeylessToken(config: GmailKeylessConfig, deps: GmailDeps): Promise<CachedToken> {
+  const nowMs = (deps.now ?? Date.now)();
+  const iat = Math.floor(nowMs / 1000);
+  const claims = {
+    iss: config.serviceAccount,
+    sub: config.subject,
+    scope: GMAIL_SEND_SCOPE,
+    aud: GOOGLE_TOKEN_ENDPOINT,
+    iat,
+    exp: iat + DWD_ASSERTION_LIFETIME_S,
+  };
+
+  let signedJwt: unknown;
+  try {
+    const res = await (deps.iam ?? getDefaultIam()).request<{ signedJwt?: unknown }>({
+      url: `${IAM_CREDENTIALS_ENDPOINT}/projects/-/serviceAccounts/${encodeURIComponent(config.serviceAccount)}:signJwt`,
+      method: "POST",
+      data: { payload: JSON.stringify(claims) },
+    });
+    signedJwt = res.data?.signedJwt;
+  } catch (e) {
+    throw new GmailAuthError("sign_jwt", httpStatusOf(e));
+  }
+  if (typeof signedJwt !== "string" || !signedJwt) {
+    throw new GmailAuthError("sign_jwt");
+  }
+
+  let res: Response;
+  try {
+    res = await (deps.fetch ?? globalThis.fetch)(GOOGLE_TOKEN_ENDPOINT, {
+      method: "POST",
+      headers: { "content-type": "application/x-www-form-urlencoded" },
+      body: new URLSearchParams({ grant_type: JWT_BEARER_GRANT, assertion: signedJwt }).toString(),
+    });
+  } catch {
+    throw new GmailAuthError("token_exchange");
+  }
+
+  const body = (await res.json().catch(() => null)) as
+    | { access_token?: unknown; expires_in?: unknown; error?: unknown }
+    | null;
+  if (!res.ok || typeof body?.access_token !== "string" || !body.access_token) {
+    // OAuth error codes are fixed identifiers; anything else is dropped rather than logged.
+    const code = typeof body?.error === "string" && /^[a-z_]{1,40}$/.test(body.error) ? body.error : undefined;
+    throw new GmailAuthError("token_exchange", res.status, code);
+  }
+
+  const expiresIn =
+    typeof body.expires_in === "number" && body.expires_in > 0 ? body.expires_in : DWD_ASSERTION_LIFETIME_S;
+  return { token: body.access_token, expiresAt: nowMs + expiresIn * 1000 };
+}
+
+/** Keyless access token, cached until shortly before expiry; concurrent callers share one request. */
+async function fetchKeylessAccessToken(config: GmailKeylessConfig, deps: GmailDeps): Promise<string> {
+  const key = `${config.serviceAccount}|${config.subject}`;
+  const cached = tokenCache.get(key);
+  if (cached && (deps.now ?? Date.now)() < cached.expiresAt - TOKEN_REFRESH_MARGIN_MS) {
+    return cached.token;
+  }
+
+  let pending = pendingTokens.get(key);
+  if (!pending) {
+    pending = mintKeylessToken(config, deps)
+      .then((fresh) => {
+        tokenCache.set(key, fresh);
+        return fresh;
+      })
+      .finally(() => pendingTokens.delete(key));
+    pendingTokens.set(key, pending);
+  }
+  return (await pending).token;
+}
+
+async function fetchDwdAccessToken(env: Record<string, string | undefined>, deps: GmailDeps): Promise<string | null> {
+  const config = resolveGmailAuthConfig(env);
+  if (!config) return null;
+  if (config.mode === "keyless") return fetchKeylessAccessToken(config.keyless, deps);
+
+  const creds = config.credentials;
   const client = new JWT({
     email: creds.clientEmail,
     key: creds.privateKey,
@@ -163,7 +332,8 @@ async function fetchDwdAccessToken(env: Record<string, string | undefined>): Pro
 }
 
 /**
- * Sends a UTF-8 Hebrew email via Gmail API using Domain-Wide Delegation (`google-auth-library` JWT).
+ * Sends a UTF-8 Hebrew email via Gmail API using Domain-Wide Delegation: a service-account key
+ * (`google-auth-library` JWT) or, keyless, a JWT signed through the IAM Credentials API (`resolveGmailAuthConfig`).
  * Returns a structured error (never throws) when DWD credentials are not configured or delivery fails.
  * Never logs recipient addresses, subjects, or message bodies.
  */
@@ -177,9 +347,13 @@ export async function sendGmail(input: GmailMessageInput, deps: GmailDeps = {}):
 
   let accessToken: string | null;
   try {
-    accessToken = deps.getAccessToken ? await deps.getAccessToken() : await fetchDwdAccessToken(env);
+    accessToken = deps.getAccessToken ? await deps.getAccessToken() : await fetchDwdAccessToken(env, deps);
   } catch (e) {
-    console.error("[notifications/gmail] auth failed", e instanceof Error ? e.name : "unknown");
+    if (e instanceof GmailAuthError) {
+      console.error("[notifications/gmail] auth failed", e.stage, e.status ?? "-", e.code ?? "-");
+    } else {
+      console.error("[notifications/gmail] auth failed", e instanceof Error ? e.name : "unknown");
+    }
     return { ok: false, reason: "auth_failed" };
   }
 
@@ -201,6 +375,8 @@ export async function sendGmail(input: GmailMessageInput, deps: GmailDeps = {}):
     });
 
     if (!res.ok) {
+      // A revoked or expired token: fetch a new one on the next send.
+      if (res.status === 401) resetGmailTokenCache();
       console.error("[notifications/gmail] send rejected", res.status);
       return { ok: false, reason: "api_error", status: res.status };
     }

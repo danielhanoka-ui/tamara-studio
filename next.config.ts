@@ -1,6 +1,7 @@
 import type { NextConfig } from "next";
 import { buildCsp } from "./src/features/consent/csp";
 import { AUTH_HELPER_PATHS, authProxyRewrites } from "./src/core/firebase/auth-proxy";
+import { robotsHeaders } from "./src/features/seo/indexing";
 
 const csp = buildCsp({
   dev: process.env.NODE_ENV !== "production",
@@ -20,10 +21,9 @@ const securityHeaders = [
   // Keep Report-Only on as well for one release if you add a `report-uri` / `report-to` endpoint first.
   // The policy itself is built in src/features/consent/csp.ts.
   { key: "Content-Security-Policy-Report-Only", value: csp },
-  // A demo deployment (sample catalog, src/core/demo.ts) must never be indexed.
-  ...(process.env.DEMO_DATA === "1" || (process.env.VERCEL === "1" && process.env.DEMO_DATA !== "0")
-    ? [{ key: "X-Robots-Tag", value: "noindex, nofollow" }]
-    : []),
+  // X-Robots-Tag: noindex, nofollow on every response until SITE_INDEXING=on, and always on a demo deployment
+  // (sample catalog, src/core/demo.ts). Fixed at build time, like every header here (src/features/seo/indexing.ts).
+  ...robotsHeaders(),
 ];
 
 // Firebase's sign-in helper, served on our own domain (src/core/firebase/auth-proxy.ts). Firebase Auth frames

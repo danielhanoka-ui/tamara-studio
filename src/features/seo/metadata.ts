@@ -1,5 +1,6 @@
 import type { Metadata } from "next";
 import { site } from "@/core/site";
+import { NOINDEX, pageRobots } from "./indexing";
 
 /** Default share image: the backdrop without text (Hebrew text in generated images is not reliable). */
 export const DEFAULT_OG_IMAGE = { path: "/og/default.png", width: 1200, height: 630 } as const;
@@ -14,7 +15,7 @@ export type PageMetadataInput = {
   path: string;
   /** Share image: an absolute URL, a site path, or `{ url, width, height, alt }`. Defaults to the site image. */
   image?: ShareImage;
-  /** `noindex, nofollow` for personal or draft pages. */
+  /** `noindex, nofollow` for personal or draft pages. Every page is noindex anyway while SITE_INDEXING is off. */
   noindex?: boolean;
   /** Open Graph type. Products use "website" too: `og:type=product` needs extra price tags. */
   type?: "website" | "article";
@@ -30,8 +31,13 @@ export function pageMetadata({ title, description, path, image, noindex, type = 
     title,
     description,
     alternates: { canonical: path },
-    ...(noindex ? { robots: { index: false, follow: false } } : {}),
+    // While SITE_INDEXING is off every page is noindex, whatever `noindex` says (src/features/seo/indexing.ts).
+    ...withRobots(pageRobots(noindex ? NOINDEX : undefined)),
     openGraph: { type, locale: "he_IL", siteName: site.name, title: shareTitle, description, url: path, images },
     twitter: { card: "summary_large_image", title: shareTitle, description, images: images.map((i) => i.url) },
   };
+}
+
+function withRobots(robots: Metadata["robots"]): Pick<Metadata, "robots"> {
+  return robots ? { robots } : {};
 }
