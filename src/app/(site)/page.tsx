@@ -3,11 +3,15 @@ import { Hero } from "@/components/site/home/Hero";
 import { CatalogueBand, ClosingBand, GiftOccasions, HowItWorks, MeetTamara, Questions, TrustStrip } from "@/components/site/home/sections";
 import { site } from "@/core/site";
 import { getCatalogCategories, getCatalogProducts, getSiteSettings } from "@/features/catalog/data";
+import { getContent } from "@/features/content/data";
 import { JsonLd, localBusinessJsonLd, pageMetadata } from "@/features/seo";
 
 export const metadata: Metadata = pageMetadata({ title: { absolute: site.name }, description: site.description, path: "/" });
 
-/** Rendered on request from the 60-second catalog cache (docs/06 section 6.4); never prerendered at build. */
+/**
+ * Rendered on request from the 60-second catalog and content caches (docs/06 section 6.4); never prerendered at
+ * build. The hero, "who is behind it" and the questions come from the admin's "תוכן האתר".
+ */
 export const revalidate = 60;
 
 /**
@@ -16,7 +20,7 @@ export const revalidate = 60;
  * Not yet here: "try a colour" (simulator phase) and reviews (shown only once real ones exist).
  */
 export default async function HomePage() {
-  const [products, categories, settings] = await Promise.all([getCatalogProducts(), getCatalogCategories(), getSiteSettings()]);
+  const [products, categories, settings, home, faq] = await Promise.all([getCatalogProducts(), getCatalogCategories(), getSiteSettings(), getContent("home"), getContent("faq")]);
   const { instagram, tiktok, whatsappChannel } = settings.social;
   const inCategory = (id: string) => products.filter((p) => p.categoryIds.includes(id));
   const homeDecor = inCategory("home-decor")
@@ -28,14 +32,14 @@ export default async function HomePage() {
   return (
     <>
       <JsonLd data={localBusinessJsonLd({ sameAs: [instagram, tiktok, whatsappChannel].filter((u): u is string => Boolean(u)) })} />
-      <Hero />
+      <Hero content={home} />
       <TrustStrip />
       <HowItWorks />
       <CatalogueBand homeDecor={homeDecor} judaica={judaica} judaicaBlurb={categories.find((c) => c.id === "judaica")?.blurb} />
-      <MeetTamara recent={recent} />
+      <MeetTamara recent={recent} content={home} />
       <GiftOccasions />
       <ClosingBand />
-      <Questions />
+      <Questions items={faq.items} />
     </>
   );
 }

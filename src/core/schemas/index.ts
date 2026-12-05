@@ -260,7 +260,7 @@ export const Settings = z.object({
  */
 export const AdminEvent = z.object({
   id,
-  entity: z.enum(["order", "inquiry", "customer", "product", "material", "settings", "template"]),
+  entity: z.enum(["order", "inquiry", "customer", "product", "material", "settings", "template", "content"]),
   entityId: id,
   action: z.string().min(1).max(40),
   by: z.object({ uid: z.string().max(128), email: z.string().max(200).optional() }),
@@ -343,4 +343,8 @@ export const collections = {
   events: "events",
   rateLimits: "rateLimits",
   staff: "staff",
+  /** Editable site copy, one document per page (./content.ts). */
+  content: "content",
 } as const;
+
+export * from "./content";

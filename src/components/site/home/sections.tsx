@@ -5,17 +5,19 @@ import { Button } from "@/components/ui/Button";
 import { DrawnLine, Ornament } from "@/components/ui/Ornaments";
 import { ProductRow } from "@/components/ui/ProductRow";
 import { Lead, Numeral, Statement, Subtitle, Title } from "@/components/ui/Typography";
+import { answeredFaq } from "@/core/content";
 import { formatPrice } from "@/core/format";
-import type { Product } from "@/core/schemas";
+import type { FaqItem, HomeContent, Product } from "@/core/schemas";
 import { wishlistProduct } from "@/features/catalog/CatalogGrid";
 import { occasions } from "@/features/catalog/requests";
 import { WishlistHeart } from "@/features/catalog/WishlistHeart";
+import { bidi, Paragraphs } from "@/features/content/PlainText";
 import { studioChatHref } from "../links";
 
 /*
  * The home page, band by band, in buying order (docs/design/00 sections 5 and 10.2). Each band is composed on its
  * own: unequal splits on a 12-column grid from 60rem, a second column that starts lower, light and dark grounds in
- * turn. Every sentence is the site's existing copy.
+ * turn. Every sentence is the site's existing copy; the story blocks Tamara may want to change come from the admin.
  */
 
 const container = "mx-auto max-w-[var(--container)]";
@@ -164,17 +166,17 @@ function JudaicaStrip({ products, blurb, separated }: { products: Product[]; blu
 /**
  * Band 5, who is behind it, on blush (Tamara's own voice). The greeting and the link to her story at the inline
  * start, with the works that last left her table beneath; her worktable hung lower on the other side. The full
- * story stays on /about.
+ * story stays on /about. The greeting, the teaser and the line under it are edited in the admin ("תוכן האתר").
  */
-export function MeetTamara({ recent }: { recent: Product[] }) {
+export function MeetTamara({ recent, content }: { recent: Product[]; content: Pick<HomeContent, "meetTitle" | "meetText" | "meetClosing"> }) {
   const works = recent.slice(0, 4);
   return (
     <Band ground="blush" aria-labelledby="hi" className="-mt-4 pt-[calc(var(--section)+1rem)]">
       <div className={`${container} ${grid}`}>
         <div className="flex flex-col items-start gap-5 main:col-span-5">
-          <Title id="hi">היי, אני תמרה</Title>
-          <p className="max-w-[30em] text-lead leading-[1.6] text-fg">נעים מאוד. כל פריט כאן נוצק ביד בסטודיו שלי בחדרה, ומדברים איתי ישירות, לא עם מוקד.</p>
-          <p className="max-w-[14em] font-display text-title leading-[1.15] font-normal text-balance text-fg">מחכה לשמוע מה תרצו לבית</p>
+          <Title id="hi">{bidi(content.meetTitle)}</Title>
+          <Paragraphs text={content.meetText} className="max-w-[30em] text-lead leading-[1.6] text-fg" />
+          {content.meetClosing ? <p className="max-w-[14em] font-display text-title leading-[1.15] font-normal text-balance text-fg">{bidi(content.meetClosing)}</p> : null}
           <div className="mt-3">
             <Button href="/about" variant="secondary">
               לסיפור שלי
@@ -274,15 +276,12 @@ export function ClosingBand() {
 }
 
 /**
- * Band 8, questions: three common questions. DRAFT answers, written from the facts on the site (lead times on each
- * product, the colour board, the dedication field); Tamara approves them.
+ * Band 8, questions: the first three questions Tamara has answered in the admin (the FAQ in "תוכן האתר"), with a
+ * link to all of them. With none answered, the band is left out.
  */
-export function Questions() {
-  const faq = [
-    { id: "q-time", title: "כמה זמן לוקח להכין פריט?", content: <p>פריט שמסומן ״מוכן למסירה״ יוצא כמעט מיד. פריט בהכנה לפי הזמנה לוקח כמה ימי עבודה, וכמה בדיוק כתוב בעמוד שלו.</p> },
-    { id: "q-color", title: "אפשר לבחור כל גוון?", content: <p>בוחרים מתוך לוח הגוונים שלי. בכל פריט מופיעים הגוונים שאפשר להכין אותו בהם כרגע.</p> },
-    { id: "q-name", title: "אפשר להוסיף שם או הקדשה?", content: <p>בפריטים רבים כן. כשיש אפשרות כזו, יש בעמוד המוצר שדה להקדשה, ורואים מראש איך היא תיראה.</p> },
-  ];
+export function Questions({ items }: { items: readonly FaqItem[] }) {
+  const faq = answeredFaq(items).slice(0, 3).map((q) => ({ id: `home-${q.id}`, title: bidi(q.question), content: <Paragraphs text={q.answer} /> }));
+  if (!faq.length) return null;
   return (
     <Band ground="paper" aria-labelledby="questions">
       <div className={`${container} ${grid}`}>
