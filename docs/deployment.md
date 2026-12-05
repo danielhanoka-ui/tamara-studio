@@ -54,6 +54,16 @@ delegation for `gmail.send`. The Hebrew runbook with the full checklist is
 
 When the repository moves, reconnect App Hosting to the new GitHub repository for both backends.
 
+### Admin Web Push key
+
+Push notifications to the admin need the project's Web Push (VAPID) key pair. In the Firebase console open
+Project settings > Cloud Messaging > Web Push certificates and choose "Generate key pair". Copy the public key
+into `apphosting.yaml` as `NEXT_PUBLIC_FIREBASE_VAPID_KEY` (availability `BUILD` and `RUNTIME`; it is public and
+inlined in the bundle, the private half stays with Firebase) and roll out. Both backends share the project, so
+the preview inherits it. Until it is set, Settings in the admin says push is not set up on the server. Each
+phone then opts in from Settings > "הפעלת התראות בטלפון הזה" and can send itself a test notification; on an
+iPhone this works only from the site added to the home screen (iOS 16.4 or later).
+
 ## Rolling out
 
 1. Open a pull request against `develop`. GitHub Actions runs lint, typecheck, unit tests, rules and media
