@@ -7,10 +7,10 @@
  */
 import { useMemo, useState } from "react";
 import type { Category } from "@/core/schemas";
-import { Button } from "@/components/ui";
-import { deleteCategory, reorderCategories, saveCategory } from "../data/categories";
+import { Button, Notice } from "@/components/ui";
+import { createCategories, deleteCategory, reorderCategories, saveCategory } from "../data/categories";
 import { useAdminData } from "../data/live";
-import { categoryErrors, isHomeBandCategory, moveItem, newCategoryId, nextCategorySort, productCounts, productsPhrase } from "../logic/catalog";
+import { categoryErrors, isHomeBandCategory, missingHomeBandCategories, moveItem, newCategoryId, nextCategorySort, productCounts, productsPhrase } from "../logic/catalog";
 import { cleanSlugInput, slugify } from "../logic/slug";
 import { useFeedback } from "../ui/feedback";
 import { Section, TextArea, TextField } from "../ui/fields";
@@ -126,6 +126,15 @@ function CategoryForm({ initial, categories, onDone }: { initial: Category | nul
 function List({ startNew, backToProduct }: { startNew: boolean; backToProduct?: string }) {
   const fb = useFeedback();
   const { categories, products } = useAdminData();
+  const missingHome = useMemo(() => missingHomeBandCategories(categories), [categories]);
+
+  async function createHome() {
+    try {
+      fb.saved(await createCategories(missingHome), missingHome.length > 1 ? "הקטגוריות נוצרו" : "הקטגוריה נוצרה");
+    } catch (e) {
+      fb.failed(e);
+    }
+  }
   const [editing, setEditing] = useState<Category | "new" | null>(startNew ? "new" : null);
   const counts = useMemo(() => productCounts(products), [products]);
 
@@ -180,6 +189,16 @@ function List({ startNew, backToProduct }: { startNew: boolean; backToProduct?: 
         <div className="mb-4">
           <CategoryForm key={editing === "new" ? "new" : editing.id} initial={editing === "new" ? null : editing} categories={categories} onDone={() => setEditing(null)} />
         </div>
+      ) : null}
+      {missingHome.length ? (
+        <Notice className="mb-4" title="חסרות קטגוריות שעמוד הבית והתפריט מקשרים אליהן" data-testid="missing-home-categories">
+          <p>
+            {missingHome.map((c) => `״${c.name}״`).join(" ו־")}: בלי {missingHome.length > 1 ? "הן" : "היא"}, הקישורים בעמוד הבית ובתפריט מובילים לעמוד שלא נמצא.
+          </p>
+          <Button className="mt-2" size="sm" onClick={createHome}>
+            {missingHome.length > 1 ? "ליצור אותן עכשיו" : "ליצור אותה עכשיו"}
+          </Button>
+        </Notice>
       ) : null}
       {categories.length === 0 ? (
         editing === null ? <Empty message="עוד אין קטגוריות. מוסיפים את הראשונה." action={<Button onClick={() => setEditing("new")}>להוסיף קטגוריה</Button>} /> : null

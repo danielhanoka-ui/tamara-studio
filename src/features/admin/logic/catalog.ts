@@ -14,6 +14,28 @@ export const HOME_BAND_CATEGORY_IDS: readonly string[] = ["home-decor", "judaica
 
 export const isHomeBandCategory = (id: string) => HOME_BAND_CATEGORY_IDS.includes(id);
 
+/** What the home band categories are called when created from the "קטגוריות" screen in one tap. */
+export const HOME_BAND_CATEGORY_DEFAULTS: readonly Pick<Category, "id" | "slug" | "name" | "blurb">[] = [
+  { id: "home-decor", slug: "home-decor", name: "עיצוב לבית", blurb: "מגשים, תחתיות ופריטים שמשמחים את הבית." },
+  { id: "judaica", slug: "judaica", name: "יודאיקה", blurb: "פמוטים, ברכות ופריטים לשבת ולחג." },
+];
+
+/**
+ * The home band categories that do not exist yet, ready to save after the existing ones. The home page and the
+ * site menu link to `/c/home-decor` and `/c/judaica`, so without them those links answer 404. A slug already
+ * taken by another category is left out (the owner sorts that out by hand).
+ */
+export function missingHomeBandCategories(categories: readonly Category[]): Category[] {
+  let sort = nextCategorySort(categories);
+  const out: Category[] = [];
+  for (const d of HOME_BAND_CATEGORY_DEFAULTS) {
+    if (categories.some((c) => c.id === d.id || c.slug === d.slug)) continue;
+    out.push({ ...d, sort });
+    sort += 1;
+  }
+  return out;
+}
+
 export type CategoryInput = Pick<Category, "name" | "slug" | "blurb">;
 export type CategoryErrors = Partial<Record<"name" | "slug" | "blurb", string>>;
 

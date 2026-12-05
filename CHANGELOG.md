@@ -20,6 +20,13 @@ numbers do not follow the order of the work:
   API (`GMAIL_DWD_SERVICE_ACCOUNT`), so no service-account key is needed. Off on preview.
 - `SITE_INDEXING` launch switch: off blocks crawlers in `robots.txt` and adds `noindex` to every page and
   response. Off in production until launch, always off on preview.
+- Categories screen in the admin: add, edit, reorder, delete (removing the category from its products), and a
+  one-tap action that creates the two categories the home page and menu link to (`home-decor`, `judaica`).
+- Deleting a draft or hidden product. `/i/[token]` and "my list" show a removed product without a dead link.
+- "תוכן האתר" screen: home headline and intro, the story and materials, FAQ answers, the care table, stored in
+  `content/{home,about,faq,care}` with the previous texts as defaults. Unanswered FAQ questions are hidden.
+- Legal pages fill their placeholders from settings (business details, shipping, deposit, dates); a
+  lawyer-approval switch in Settings removes the draft banner.
 - `docs/handover.md`: everything left before handing the site over.
 
 ### Fixed

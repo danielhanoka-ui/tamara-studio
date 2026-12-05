@@ -3,6 +3,7 @@ import {
   canDeleteProduct,
   categoryErrors,
   isHomeBandCategory,
+  missingHomeBandCategories,
   moveItem,
   newCategoryId,
   nextCategorySort,
@@ -121,5 +122,27 @@ describe("deleting a product", () => {
     expect(canDeleteProduct({ status: "draft" })).toBe(true);
     expect(canDeleteProduct({ status: "hidden" })).toBe(true);
     expect(canDeleteProduct({ status: "published" })).toBe(false);
+  });
+});
+
+describe("missingHomeBandCategories", () => {
+  const cat = (id: string, sort: number, slug = id) => ({ id, slug, name: id, blurb: "", sort });
+
+  it("offers both home band categories when there are none, after the existing order", () => {
+    const missing = missingHomeBandCategories([cat("gifts", 4)]);
+    expect(missing.map((c) => [c.id, c.slug, c.sort])).toEqual([
+      ["home-decor", "home-decor", 5],
+      ["judaica", "judaica", 6],
+    ]);
+    expect(missing[0]?.name).toBe("עיצוב לבית");
+  });
+
+  it("offers only the one that is missing, and nothing when both exist", () => {
+    expect(missingHomeBandCategories([cat("home-decor", 1)]).map((c) => c.id)).toEqual(["judaica"]);
+    expect(missingHomeBandCategories([cat("home-decor", 1), cat("judaica", 2)])).toEqual([]);
+  });
+
+  it("leaves out a home band category whose address another category already uses", () => {
+    expect(missingHomeBandCategories([cat("other", 1, "judaica")]).map((c) => c.id)).toEqual(["home-decor"]);
   });
 });

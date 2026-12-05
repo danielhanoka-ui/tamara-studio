@@ -21,6 +21,18 @@ export async function saveCategory(input: Category, before: Category | null): Pr
   return commit(b, undefined, () => refreshPublicSite());
 }
 
+/** Creates several new categories in one batch (the home band categories, from one tap). */
+export async function createCategories(input: readonly Category[]): Promise<CommitResult> {
+  if (input.length === 0) return "saved";
+  const b = batch();
+  for (const raw of input) {
+    const c = Category.parse(raw);
+    b.set(ref("categories", c.id), toDoc(c));
+    addEvent(b, { entity: "category", entityId: c.id, action: "created" });
+  }
+  return commit(b, undefined, () => refreshPublicSite());
+}
+
 /** Writes a new `sort` for every category whose position changed. */
 export async function reorderCategories(ordered: Category[]): Promise<CommitResult> {
   const changed = resortedCategories(ordered);
