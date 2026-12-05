@@ -29,3 +29,11 @@ env:
   - variable: RATE_LIMIT_SALT
     secret: rate-limit-salt
     availability: [RUNTIME]
+  # No e-mail from preview. It shares the admin-emails recipients and the tamara-app delegation with
+  # production, so its test inquiries, reminders and digests would land in Tamara's real inbox. Any value that
+  # is not an e-mail address turns the keyless Gmail path off (src/features/notifications/gmail.ts). To test
+  # delivery on preview, set it to tamara-app@tamara-design.iam.gserviceaccount.com for one rollout; no extra
+  # console step is needed.
+  - variable: GMAIL_DWD_SERVICE_ACCOUNT
+    value: "off"
+    availability: [RUNTIME]
