@@ -342,6 +342,78 @@ test("turning a colour off on the materials board persists", async ({ page }) =>
   await expect.poll(async () => (await firestoreDoc(page.request, "materials/charcoal"))?.available).toEqual({ booleanValue: true });
 });
 
+test("business details and legal fields from settings fill the legal pages, and approval removes the draft notice", async ({ page }) => {
+  const legalName = "תמרה כהן בדיקה";
+  /** Opens a public page until it shows what the save changed (the save clears the cache right after it commits). */
+  const eventually = (check: () => Promise<void>) => expect(check).toPass({ timeout: 30_000 });
+  const save = async () => {
+    await page.getByRole("button", { name: "לשמור הגדרות" }).click();
+    await expect(page.getByTestId("toast").filter({ hasText: "ההגדרות נשמרו" })).toBeVisible();
+  };
+  try {
+    await ready(page, "/admin/settings", "הגדרות");
+    const missing = page.getByTestId("legal-missing");
+    await expect(missing).toContainText("עוד לא מולאו: שם העסק הרשום, מספר עוסק");
+    await page.getByLabel("שם העסק הרשום").fill(legalName);
+    await page.getByLabel("מספר עוסק").fill("123456789");
+    await page.getByLabel("כתובת למשלוח דואר").fill("ת.ד. 12, חדרה");
+    await page.getByLabel("עלות משלוח").fill("30");
+    await page.getByLabel("זמן משלוח, כמו שיופיע באתר").fill("3–5 ימי עסקים");
+    await expect(missing).toContainText("עוד לא מולאו: שיעור מקדמה, תאריך בדיקת הנגישות");
+    await page.getByLabel("שיעור מקדמה").fill("30");
+    await page.getByLabel("תאריך בדיקת הנגישות").fill("2026-11-20");
+    await page.getByLabel("מי בדק את הנגישות").fill("נגיש בקליק");
+    await page.getByLabel("תאריך עדכון הנוסחים").fill("2026-12-01");
+    await expect(missing).toHaveText("כל השדות של העמודים המשפטיים מולאו.");
+    await expect(page.getByRole("switch", { name: /הנוסחים אושרו על ידי עורך דין/ })).toHaveAttribute("aria-checked", "false");
+    await expectNoAxeViolations(page);
+    await save();
+
+    // Filled in plain text, without the dashed "unconfirmed" marks; still a draft.
+    await eventually(async () => {
+      await page.goto("/terms");
+      const main = page.locator("main");
+      await expect(main).toContainText(`מופעל על ידי ${legalName}, עוסק מורשה מס׳ 123456789`, { timeout: 2_000 });
+      await expect(main).toContainText("דואר: ת.ד. 12, חדרה.");
+      await expect(main).toContainText("מקדמה בשיעור 30%");
+      await expect(main).toContainText("עלות המשלוח: ₪30. זמן אספקה משוער: 3–5 ימי עסקים, מיום המסירה לשילוח.");
+      await expect(main).toContainText("עודכן: 1 בדצמבר 2026");
+      await expect(main.locator("mark")).toHaveCount(0);
+    });
+    await expect(page.getByRole("note")).toContainText("טיוטה");
+    await expect(page.locator('meta[name="description"]')).toHaveAttribute("content", /טיוטה/);
+    await page.goto("/privacy");
+    await expect(page.locator("main")).toContainText(`${legalName}, עוסק מורשה מס׳ 123456789, חדרה`);
+    await expect(page.locator("main mark")).toHaveCount(0);
+    await page.goto("/accessibility");
+    await expect(page.locator("main")).toContainText("בוצעה בתאריך 20 בנובמבר 2026 על ידי נגיש בקליק");
+
+    // The owner confirms the lawyer's approval: the notice and the draft wording go from every legal page.
+    await ready(page, "/admin/settings", "הגדרות");
+    await page.getByRole("switch", { name: /הנוסחים אושרו על ידי עורך דין/ }).click();
+    await save();
+    await eventually(async () => {
+      await page.goto("/terms");
+      await expect(page.getByRole("note")).toHaveCount(0, { timeout: 2_000 });
+    });
+    await expect(page.locator('meta[name="description"]')).toHaveAttribute("content", "התקנון ותנאי השימוש באתר.");
+    for (const route of ["/privacy", "/returns", "/accessibility"]) {
+      await page.goto(route);
+      await expect(page.locator("h1")).toHaveCount(1);
+      await expect(page.getByText("טיוטה. הנוסח ממתין לאישור עורך דין ואינו מחייב.")).toHaveCount(0);
+      await expect(page.locator('meta[name="description"]')).not.toHaveAttribute("content", /טיוטה/);
+    }
+  } finally {
+    // Leave the seeded state for the other specs: with no settings document the site reads the defaults (src/core/data).
+    await page.request.delete(`${FIRESTORE}/v1/projects/demo-tamara/databases/(default)/documents/settings/main`, { headers: { authorization: "Bearer owner" } });
+    await page.request.post("/api/admin/revalidate", { headers: { origin: ORIGIN }, data: {} });
+  }
+  await eventually(async () => {
+    await page.goto("/terms");
+    await expect(page.getByRole("note")).toContainText("טיוטה", { timeout: 2_000 });
+  });
+});
+
 test("every other admin screen passes axe", async ({ page }) => {
   for (const [path, heading] of [
     ["/admin/inquiries", "פניות"],

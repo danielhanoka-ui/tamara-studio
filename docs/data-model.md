@@ -90,6 +90,8 @@ anonymous inquiries are deleted after 90 days.
 
 Reply-time text, weekly opening hours, Shabbat mode, vacation notice, monthly capacity, notification channels
 and quiet hours, reminder thresholds, shipping cost, social links and business details for the legal pages.
+`legal { approved, depositPercent, auditDate?, auditorName?, updatedDate? }` fills the remaining legal
+placeholders (`src/content/placeholders.ts`) and, once `approved`, removes the draft notice from the legal pages.
 
 ### events (audit log)
 

@@ -2,7 +2,8 @@
 
 import { useMemo, useState } from "react";
 import { Settings } from "@/core/schemas";
-import { Button, FieldError } from "@/components/ui";
+import { missingPlaceholders } from "@/content/placeholders";
+import { Button, FieldError, Notice } from "@/components/ui";
 import { useAdminData } from "../data/live";
 import { saveSettings } from "../data/settings";
 import { weekdayLabel } from "../logic/labels";
@@ -16,7 +17,8 @@ function Form() {
   const fb = useFeedback();
   const { settings } = useAdminData();
   const draft = useDraft<Settings>("settings", settings);
-  const s = draft.value ?? settings;
+  // Over the stored settings, so a draft kept from before a field existed (e.g. `legal`) still has every section.
+  const s = useMemo<Settings>(() => ({ ...settings, ...(draft.value ?? settings) }), [draft.value, settings]);
   const set = (patch: Partial<Settings>) => draft.update((v) => ({ ...(v ?? s), ...patch }));
   const [error, setError] = useState<string | null>(null);
   const [saving, setSaving] = useState(false);
@@ -26,7 +28,13 @@ function Form() {
     const parsed = Settings.safeParse(s);
     if (!parsed.success) {
       const field = parsed.error.issues[0]?.path.join(".") ?? "";
-      setError(field.startsWith("social") ? "קישור לרשת חברתית צריך להתחיל ב־https://" : "יש שדה שלא נראה תקין");
+      setError(
+        field.startsWith("social")
+          ? "קישור לרשת חברתית צריך להתחיל ב־https://"
+          : field === "legal.depositPercent"
+            ? "שיעור המקדמה צריך להיות בין 0 ל־100"
+            : "יש שדה שלא נראה תקין",
+      );
       return;
     }
     setError(null);
@@ -42,6 +50,7 @@ function Form() {
   }
 
   const url = (v: string) => (v.trim() ? v.trim() : undefined);
+  const missing = missingPlaceholders(s);
 
   return (
     <>
@@ -137,6 +146,43 @@ function Form() {
           <TextField label="שם העסק הרשום" value={s.business.legalName ?? ""} onChange={(e) => set({ business: { ...s.business, legalName: e.target.value || undefined } })} />
           <TextField label="מספר עוסק" ltr inputMode="numeric" value={s.business.taxId ?? ""} onChange={(e) => set({ business: { ...s.business, taxId: e.target.value || undefined } })} />
           <TextArea label="כתובת למשלוח דואר" rows={2} value={s.business.postalAddress ?? ""} onChange={(e) => set({ business: { ...s.business, postalAddress: e.target.value || undefined } })} />
+        </Section>
+
+        <Section title="עמודים משפטיים" id="legal">
+          <NumberField
+            label="שיעור מקדמה"
+            suffix="%"
+            value={s.legal.depositPercent ?? undefined}
+            onValueChange={(v) => set({ legal: { ...s.legal, depositPercent: v ?? null } })}
+            hint="מופיע בתקנון, בסעיף על הזמנה בהתאמה אישית"
+          />
+          <TextField label="תאריך בדיקת הנגישות" type="date" ltr value={s.legal.auditDate ?? ""} onChange={(e) => set({ legal: { ...s.legal, auditDate: e.target.value || undefined } })} />
+          <TextField
+            label="מי בדק את הנגישות"
+            maxLength={80}
+            value={s.legal.auditorName ?? ""}
+            onChange={(e) => set({ legal: { ...s.legal, auditorName: e.target.value || undefined } })}
+            hint="שם הבודק או החברה, כמו שיופיע בהצהרת הנגישות"
+          />
+          <TextField
+            label="תאריך עדכון הנוסחים"
+            type="date"
+            ltr
+            value={s.legal.updatedDate ?? ""}
+            onChange={(e) => set({ legal: { ...s.legal, updatedDate: e.target.value || undefined } })}
+            hint="מופיע בראש כל עמוד משפטי"
+          />
+          <Switch
+            label="הנוסחים אושרו על ידי עורך דין"
+            hint="כשמופעל, ההודעה ״טיוטה״ יורדת מהתקנון, הפרטיות, הביטולים והנגישות"
+            checked={s.legal.approved}
+            onChange={(approved) => set({ legal: { ...s.legal, approved } })}
+          />
+          <p data-testid="legal-missing" className="text-small leading-snug text-fg-2">
+            {missing.length > 0
+              ? `שדה שלא מולא מופיע באתר מסומן במסגרת מקווקוות, גם אחרי האישור. עוד לא מולאו: ${missing.join(", ")}.`
+              : "כל השדות של העמודים המשפטיים מולאו."}
+          </p>
         </Section>
       </div>
       {error ? (

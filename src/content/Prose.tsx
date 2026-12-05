@@ -1,6 +1,7 @@
 import type { ReactNode } from "react";
 import { cx } from "@/components/ui/cx";
 import { Notice } from "@/components/ui/Notice";
+import { resolvePlaceholder, type PlaceholderValues } from "./placeholders";
 import type { Block } from "./types";
 
 /**
@@ -24,23 +25,55 @@ export function Prose({ children, align = "center", className }: { children: Rea
   );
 }
 
-/** The draft notice shown at the top of every legal page until the text is approved. */
+/**
+ * The draft notice shown at the top of every legal page until Tamara marks the texts as approved by a lawyer
+ * (settings.legal.approved, see src/content/LegalPage.tsx).
+ */
 export function DraftNotice() {
   return (
-    <Notice tone="warning" role="note" className="mx-auto max-w-[68ch] font-semibold [&_div]:text-fg">
+    <Notice tone="warning" role="note" className="mx-auto w-full max-w-[65ch]">
       טיוטה. הנוסח ממתין לאישור עורך דין ואינו מחייב.
     </Notice>
   );
 }
 
 const TOKEN = /\*\*(.+?)\*\*|\*([^*]+)\*|\[[^\]\n]+\]|[A-Za-z0-9][A-Za-z0-9@.\-%]*/g;
+/**
+ * Inside a value from settings only Latin or numeric runs are marked up. A shekel sign stays with its amount;
+ * a dot, comma or hyphen belongs to the run only between two of its characters ("1,200", not the comma in "1, חדרה").
+ */
+const VALUE_RUN = /₪?[A-Za-z0-9](?:[A-Za-z0-9@%]|[.,\-](?=[A-Za-z0-9]))*/g;
+
+/** A filled placeholder: plain text, never parsed for markup (it comes from the admin, not from the source). */
+function valueText(value: string, key: number): ReactNode {
+  const parts: ReactNode[] = [];
+  let last = 0;
+  let k = 0;
+  for (const m of value.matchAll(VALUE_RUN)) {
+    const start = m.index ?? 0;
+    if (start > last) parts.push(value.slice(last, start));
+    parts.push(
+      <bdi key={k++} dir="ltr">
+        {m[0]}
+      </bdi>,
+    );
+    last = start + m[0].length;
+  }
+  if (last < value.length) parts.push(value.slice(last));
+  return (
+    <span key={key} data-placeholder="filled">
+      {parts}
+    </span>
+  );
+}
 
 /**
- * Inline markup: **bold**, *italic*, [placeholder] (kept as written, in a mark element with a dashed outline, the
- * "unconfirmed" look), and Latin or numeric runs (e-mail, phone, prices, clause numbers), which get a
- * LTR bdi element.
+ * Inline markup: **bold**, *italic*, [placeholder], and Latin or numeric runs (e-mail, phone, prices, clause
+ * numbers), which get a LTR bdi element. A placeholder with a value in `values` (src/content/placeholders.ts)
+ * renders as that value in plain text; an unknown or empty one is kept as written, in a mark element with a
+ * dashed outline, the "unconfirmed" look.
  */
-export function inline(text: string): ReactNode[] {
+export function inline(text: string, values?: PlaceholderValues): ReactNode[] {
   const out: ReactNode[] = [];
   let last = 0;
   let key = 0;
@@ -49,14 +82,19 @@ export function inline(text: string): ReactNode[] {
     if (start > last) out.push(text.slice(last, start));
     const whole = m[0];
     if (whole.startsWith("**")) {
-      out.push(<strong key={key++}>{inline(m[1] ?? "")}</strong>);
+      out.push(<strong key={key++}>{inline(m[1] ?? "", values)}</strong>);
     } else if (whole.startsWith("*") && whole.length > 1 && whole.endsWith("*")) {
-      out.push(<em key={key++}>{inline(m[2] ?? "")}</em>);
+      out.push(<em key={key++}>{inline(m[2] ?? "", values)}</em>);
     } else if (whole.startsWith("[")) {
+      const value = resolvePlaceholder(whole, values);
       out.push(
-        <mark key={key++} className="rounded-control border border-dashed border-fg-2 bg-transparent px-1 text-fg [box-decoration-break:clone]">
-          {whole}
-        </mark>,
+        value ? (
+          valueText(value, key++)
+        ) : (
+          <mark key={key++} className="rounded-control border border-dashed border-fg-2 bg-transparent px-1 text-fg [box-decoration-break:clone]">
+            {whole}
+          </mark>
+        ),
       );
     } else {
       out.push(
@@ -76,7 +114,7 @@ export function inline(text: string): ReactNode[] {
  * sideways when the table is wider than the column. Below 40rem each row stacks into label and value lines (the
  * column name is repeated before each value), so nothing needs to scroll on a phone.
  */
-function FactTable({ head, rows }: { head: string[]; rows: string[][] }) {
+function FactTable({ head, rows, values }: { head: string[]; rows: string[][]; values?: PlaceholderValues }) {
   return (
     <div role="region" aria-label="טבלה, ניתן לגלול בצדדים" tabIndex={0} className="ui-scroll-row max-w-full overflow-x-auto">
       <table className="w-full border-collapse text-body min-[40rem]:min-w-[32rem] max-[40rem]:block">
@@ -84,7 +122,7 @@ function FactTable({ head, rows }: { head: string[]; rows: string[][] }) {
           <tr className="border-b border-line-strong">
             {head.map((h, j) => (
               <th key={j} scope="col" className="px-3 py-3 text-start align-bottom text-small font-semibold text-fg-2 first:ps-0">
-                {inline(h)}
+                {inline(h, values)}
               </th>
             ))}
           </tr>
@@ -95,7 +133,7 @@ function FactTable({ head, rows }: { head: string[]; rows: string[][] }) {
               {row.map((cell, c) =>
                 c === 0 ? (
                   <th key={c} scope="row" className="px-3 py-4 text-start align-top font-display text-lead leading-snug font-semibold first:ps-0 max-[40rem]:block max-[40rem]:p-0 max-[40rem]:pb-2">
-                    {inline(cell)}
+                    {inline(cell, values)}
                   </th>
                 ) : (
                   <td
@@ -103,7 +141,7 @@ function FactTable({ head, rows }: { head: string[]; rows: string[][] }) {
                     data-label={head[c]}
                     className="px-3 py-4 align-top max-[40rem]:grid max-[40rem]:grid-cols-[4.5rem_1fr] max-[40rem]:gap-x-3 max-[40rem]:p-0 max-[40rem]:py-1 max-[40rem]:before:font-semibold max-[40rem]:before:text-fg-2 max-[40rem]:before:content-[attr(data-label)]"
                   >
-                    <span>{inline(cell)}</span>
+                    <span>{inline(cell, values)}</span>
                   </td>
                 ),
               )}
@@ -115,8 +153,11 @@ function FactTable({ head, rows }: { head: string[]; rows: string[][] }) {
   );
 }
 
-/** Renders a list of content blocks inside Prose. Headings are h2 and h3; the page supplies the single h1. */
-export function Blocks({ blocks }: { blocks: Block[] }) {
+/**
+ * Renders a list of content blocks inside Prose. Headings are h2 and h3; the page supplies the single h1.
+ * `values` fills known placeholders (src/content/placeholders.ts); without it every placeholder stays marked.
+ */
+export function Blocks({ blocks, values }: { blocks: Block[]; values?: PlaceholderValues }) {
   return (
     <>
       {blocks.map((b, i) => {
@@ -124,15 +165,15 @@ export function Blocks({ blocks }: { blocks: Block[] }) {
           case "h2":
             return (
               <h2 key={i} className="pt-6 font-display text-subtitle leading-[1.25] font-semibold text-fg">
-                {inline(b.x)}
+                {inline(b.x, values)}
               </h2>
             );
           case "p":
-            return <p key={i}>{inline(b.x)}</p>;
+            return <p key={i}>{inline(b.x, values)}</p>;
           case "em":
             return (
               <p key={i} className="text-fg-2">
-                {inline(b.x)}
+                {inline(b.x, values)}
               </p>
             );
           case "c":
@@ -143,19 +184,19 @@ export function Blocks({ blocks }: { blocks: Block[] }) {
                     {b.n}
                   </bdi>
                 </span>
-                {inline(b.x)}
+                {inline(b.x, values)}
               </p>
             );
           case "ul":
             return (
               <ul key={i} className="list-disc space-y-2 ps-8 marker:text-fg-2">
                 {b.items.map((item, j) => (
-                  <li key={j}>{inline(item)}</li>
+                  <li key={j}>{inline(item, values)}</li>
                 ))}
               </ul>
             );
           case "table":
-            return <FactTable key={i} head={b.head} rows={b.rows} />;
+            return <FactTable key={i} head={b.head} rows={b.rows} values={values} />;
         }
       })}
     </>

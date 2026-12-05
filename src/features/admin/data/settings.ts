@@ -9,7 +9,9 @@ export async function saveSettings(after: Settings, before: Settings): Promise<C
   const b = batch();
   b.set(ref("settings", "main"), JSON.parse(JSON.stringify(s)));
   addEvent(b, { entity: "settings", entityId: "main", action: "updated", changes: diffFields(before, s, ["vacation.message", "business.taxId", "business.postalAddress"]) });
-  // Reply time, hours, vacation notice, shipping cost and social links all show on public pages.
+  // Reply time, hours, vacation notice, shipping cost, social links, business details and the legal pages'
+  // placeholders and draft notice all show on public pages. The revalidate route clears every page under the
+  // site layout, /terms, /privacy, /returns, /accessibility and /delivery included.
   return commit(b, undefined, () => refreshPublicSite());
 }
 
