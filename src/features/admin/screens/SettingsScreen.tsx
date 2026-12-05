@@ -2,15 +2,15 @@
 
 import { useMemo, useState } from "react";
 import { Settings } from "@/core/schemas";
-import { Button, FieldError, Notice } from "@/components/ui";
+import { Button, FieldError } from "@/components/ui";
 import { useAdminData } from "../data/live";
 import { saveSettings } from "../data/settings";
 import { weekdayLabel } from "../logic/labels";
-import { notificationDelivery } from "../notifications";
 import { useFeedback } from "../ui/feedback";
 import { NumberField, Section, Switch, TextArea, TextField, inputClass } from "../ui/fields";
 import { ActionBar, DraftNotice, PageHeader, Ready } from "../ui/layout";
 import { useDraft } from "../ui/useDraft";
+import { PushOnThisDevice } from "./PushOnThisDevice";
 
 function Form() {
   const fb = useFeedback();
@@ -102,17 +102,18 @@ function Form() {
         </Section>
 
         <Section title="התראות">
-          <Notice tone="info">
-            {notificationDelivery.available
-              ? "התראות לטלפון ולמייל פעילות."
-              : "כרגע פנייה חדשה מופיעה באפליקציה, עם מונה על לשונית ״פניות״ וברשימה במסך ״היום״. התראות לטלפון ולמייל יופעלו כשהשרת יחובר; ההגדרות כאן יישמרו עד אז."}
-          </Notice>
-          <Switch label="התראה לטלפון" checked={s.notifications.push} onChange={(push) => set({ notifications: { ...s.notifications, push } })} />
+          <Switch
+            label="התראה לטלפון"
+            hint="על כל פנייה חדשה, לכל טלפון שההתראות הופעלו בו"
+            checked={s.notifications.push}
+            onChange={(push) => set({ notifications: { ...s.notifications, push } })}
+          />
           <Switch label="מייל" checked={s.notifications.email} onChange={(email) => set({ notifications: { ...s.notifications, email } })} />
           <div className="grid grid-cols-2 gap-3">
             <TextField label="שקט משעה" type="time" ltr value={s.notifications.quietFrom} onChange={(e) => set({ notifications: { ...s.notifications, quietFrom: e.target.value } })} />
             <TextField label="עד שעה" type="time" ltr value={s.notifications.quietTo} onChange={(e) => set({ notifications: { ...s.notifications, quietTo: e.target.value } })} />
           </div>
+          <PushOnThisDevice pushSwitchOn={s.notifications.push} />
         </Section>
 
         <Section title="תזכורות">

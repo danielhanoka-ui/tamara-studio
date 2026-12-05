@@ -483,4 +483,10 @@ cat <<EOF
  9. When the site answers at $SITE_URL: resume the three Scheduler jobs
       for j in tamara-reminders tamara-digest tamara-nightly; do gcloud scheduler jobs resume \$j --location=$REGION --project=$GCP_PROJECT; done
 10. Create the Cloud Build trigger for pull requests (infra/README.md), then delete the setup key (docs/10.4).
+ *  Admin Web Push: Firebase console > Project settings > Cloud Messaging > Web Push certificates > Generate key
+    pair. Put the public key in apphosting.yaml as NEXT_PUBLIC_FIREBASE_VAPID_KEY (BUILD and RUNTIME), roll out,
+    then on the owner's phone: Admin > עוד > הגדרות > "הפעלת התראות בטלפון הזה" and "שליחת התראת בדיקה"
+    (iPhone: add the site to the home screen first, iOS 16.4+). The browser registers tokens through the FCM
+    Registration API: gcloud services enable fcmregistrations.googleapis.com --project=$GCP_PROJECT, and allow it
+    (with Firebase Installations) on the browser API key if that key has API restrictions.
 EOF

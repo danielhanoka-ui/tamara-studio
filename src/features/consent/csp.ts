@@ -30,6 +30,8 @@ const FIREBASE = {
     "https://securetoken.googleapis.com",
     "https://www.googleapis.com",
     "https://firebaseinstallations.googleapis.com",
+    // FCM token registration for admin push (src/features/admin/notifications.ts).
+    "https://fcmregistrations.googleapis.com",
     "https://firebasestorage.googleapis.com",
     "https://storage.googleapis.com",
     "https://content-firebaseappcheck.googleapis.com",

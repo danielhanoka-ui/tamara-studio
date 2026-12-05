@@ -4,6 +4,7 @@ import { getMessaging, type BatchResponse, type MulticastMessage } from "firebas
 import { isDemoData } from "@/core/demo";
 import { adminApp, db } from "@/core/firebase/admin";
 import { collections } from "@/core/schemas";
+import { site } from "@/core/site";
 
 export type PushPayload = {
   title: string;
@@ -46,6 +47,8 @@ export type PushDeps = {
   store?: PushTokenStore;
   messaging?: PushMessaging;
   demoMode?: boolean;
+  /** Site origin for `webpush.fcmOptions.link`. Defaults to NEXT_PUBLIC_SITE_URL. */
+  siteUrl?: string;
 };
 
 /** FCM error codes that mean the token is permanently invalid and should be pruned from `staff/{uid}`. */
@@ -62,6 +65,20 @@ const FCM_MULTICAST_LIMIT = 500;
 
 export function isInvalidTokenErrorCode(code: string | undefined): boolean {
   return Boolean(code && PERMANENT_TOKEN_ERRORS.has(code));
+}
+
+/**
+ * `webpush.fcmOptions.link` must be an absolute HTTPS URL: FCM rejects the whole message otherwise. The admin's
+ * service worker (src/app/admin/sw.js/route.ts) opens `data.url` (the relative path) and only falls back to this
+ * link, so it is left out when the site has no HTTPS origin (local development against the emulators).
+ */
+export function absolutePushLink(path: string, siteUrl: string = site.url): string | undefined {
+  try {
+    const url = new URL(path, siteUrl);
+    return url.protocol === "https:" ? url.href : undefined;
+  } catch {
+    return undefined;
+  }
 }
 
 function normalizeTokenList(raw: unknown): string[] {
@@ -182,6 +199,8 @@ export async function sendPushToStaff(payload: PushPayload, deps: PushDeps = {})
     ...(payload.tag ? { tag: payload.tag } : {}),
   };
 
+  const link = absolutePushLink(payload.url, deps.siteUrl);
+
   for (let i = 0; i < allTokens.length; i += FCM_MULTICAST_LIMIT) {
     const chunk = allTokens.slice(i, i + FCM_MULTICAST_LIMIT);
     const message: MulticastMessage = {
@@ -192,9 +211,7 @@ export async function sendPushToStaff(payload: PushPayload, deps: PushDeps = {})
       },
       data,
       webpush: {
-        fcmOptions: {
-          link: payload.url,
-        },
+        ...(link ? { fcmOptions: { link } } : {}),
         notification: {
           title: payload.title,
           body: payload.body,
@@ -255,4 +272,19 @@ export async function sendPushToStaff(payload: PushPayload, deps: PushDeps = {})
     failed,
     pruned,
   };
+}
+
+/**
+ * Sends a push to one staff member's registered devices only: the "send a test notification" action in the
+ * admin's settings (`POST /api/admin/push-test`). Same delivery and token pruning as `sendPushToStaff`.
+ */
+export async function sendPushToStaffMember(uid: string, payload: PushPayload, deps: PushDeps = {}): Promise<PushResult> {
+  const base = deps.store ?? firestorePushTokenStore();
+  const store: PushTokenStore = {
+    listStaffTokens: async () => (await base.listStaffTokens()).filter((target) => target.uid === uid),
+    addToken: (u, t) => base.addToken(u, t),
+    removeToken: (u, t) => base.removeToken(u, t),
+    pruneTokens: (removals) => base.pruneTokens(removals),
+  };
+  return sendPushToStaff(payload, { ...deps, store });
 }

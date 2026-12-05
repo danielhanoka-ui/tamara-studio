@@ -10,6 +10,12 @@
  * - everything else, including /api and Firebase traffic, goes straight to the network;
  * - Web Push (`push` and `notificationclick`): displays RTL Hebrew notifications in the installed PWA on
  *   iOS/Android and opens or focuses the target `/admin/...` screen on tap.
+ *
+ * Push payload: this is not Firebase's own messaging worker, so FCM hands it the raw message as JSON:
+ * `{ notification: { title, body, tag, ... }, data: { url, tag, inquiryCode }, fcmOptions: { link } }`, built by
+ * src/features/notifications/push.ts. `data.url` is the relative admin path; `fcmOptions.link` (absolute) is the
+ * fallback. The admin registers this worker (AdminShell) and passes its registration to FCM's getToken
+ * (src/features/admin/notifications.ts).
  */
 const VERSION = "tm-admin-v2";
 
@@ -122,19 +128,24 @@ self.addEventListener("notificationclick", (event) => {
 
   event.waitUntil(
     self.clients.matchAll({ type: "window", includeUncontrolled: true }).then((clients) => {
-      for (const client of clients) {
+      const admin = clients.find((client) => {
         try {
           const clientUrl = new URL(client.url);
-          if (clientUrl.origin === self.location.origin && clientUrl.pathname.startsWith("/admin")) {
-            return (clientUrl.href !== targetUrl && typeof client.navigate === "function" ? client.navigate(targetUrl) : Promise.resolve(client)).then((c) =>
-              c && typeof c.focus === "function" ? c.focus() : undefined,
-            );
-          }
+          return clientUrl.origin === self.location.origin && clientUrl.pathname.startsWith("/admin");
         } catch {
-          // ignore malformed client URL
+          return false;
         }
-      }
-      return self.clients.openWindow(targetUrl);
+      });
+      if (!admin) return self.clients.openWindow(targetUrl);
+      // Focus first, while the tap still counts as a user gesture, then move that window to the target screen.
+      // navigate() rejects for a window this worker does not control yet: open a new one instead.
+      return Promise.resolve(typeof admin.focus === "function" ? admin.focus() : admin)
+        .then((focused) => {
+          const c = focused || admin;
+          if (c.url === targetUrl || typeof c.navigate !== "function") return c;
+          return c.navigate(targetUrl).then((navigated) => navigated || c);
+        })
+        .catch(() => self.clients.openWindow(targetUrl));
     }),
   );
 });

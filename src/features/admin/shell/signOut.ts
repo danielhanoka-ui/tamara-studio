@@ -3,6 +3,7 @@
 import { clearIndexedDbPersistence, terminate } from "firebase/firestore";
 import { signOutAdmin } from "@/core/auth/client";
 import { getClientFirestore } from "@/core/firebase/client";
+import { disablePushOnSignOut } from "@/features/admin/notifications";
 import { DRAFT_PREFIX } from "@/features/admin/ui/useDraft";
 
 /** The service worker's caches (src/app/admin/sw.js/route.ts): admin pages saved for offline use. */
@@ -46,8 +47,11 @@ function safeLocalStorage(): Storage | undefined {
 /**
  * Ends the session and removes what the admin kept on this device: the offline copy of the data, unsaved form
  * drafts and the pages saved for offline use. A shared or lost phone then keeps no customer details.
+ * First, while the session cookie still works, this device's push token is removed from the server, so it stops
+ * receiving notifications about inquiries.
  */
 export async function signOutEverywhere(): Promise<void> {
+  await disablePushOnSignOut();
   await signOutAdmin();
   clearAdminDrafts();
   await clearAdminCaches();

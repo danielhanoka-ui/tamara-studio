@@ -5,6 +5,7 @@ import { usePathname } from "next/navigation";
 import { useEffect, useMemo, useSyncExternalStore, type ReactNode } from "react";
 import { cx, Notice } from "@/components/ui";
 import { AdminDataProvider, useAdminData } from "../data/live";
+import { browserPushDeps, refreshPush, registerAdminServiceWorker } from "../notifications";
 import { awaitingReply } from "../logic/today";
 import { FeedbackProvider } from "../ui/feedback";
 import { BoxIcon, ChatIcon, GridIcon, MoreIcon, SunIcon } from "../ui/icons";
@@ -101,12 +102,16 @@ function OfflineLine() {
   );
 }
 
+/**
+ * Registers the admin's service worker (the admin works without it, only not offline from a cold start and
+ * without push), then refreshes this device's push token if notifications were enabled here: FCM rotates tokens.
+ * Never asks for permission; that happens only from the button in Settings.
+ */
 function useServiceWorker() {
   useEffect(() => {
-    if (process.env.NODE_ENV !== "production" || !("serviceWorker" in navigator)) return;
-    navigator.serviceWorker.register("/admin/sw.js", { scope: "/admin" }).catch(() => {
-      // the admin works without it, only not offline from a cold start
-    });
+    registerAdminServiceWorker()
+      .then(() => refreshPush(browserPushDeps()))
+      .catch(() => {});
   }, []);
 }
 
