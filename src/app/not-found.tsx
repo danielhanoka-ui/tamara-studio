@@ -2,8 +2,9 @@ import type { Metadata } from "next";
 import { Button } from "@/components/ui/Button";
 import { Logo } from "@/components/site/Logo";
 import { SpillView } from "@/components/site/SpillView";
+import { pageRobots } from "@/features/seo/indexing";
 
-export const metadata: Metadata = { title: "העמוד לא נמצא", robots: { index: false } };
+export const metadata: Metadata = { title: "העמוד לא נמצא", robots: pageRobots({ index: false }) };
 
 /**
  * Global 404 for addresses outside every section. Pages inside the site shell (an unknown product or

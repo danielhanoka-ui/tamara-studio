@@ -105,7 +105,11 @@ test("the banner has the exact wording, equal buttons, no axe violations and is 
 });
 
 test("robots.txt and sitemap.xml", async ({ request }) => {
-  const robots = await (await request.get("/robots.txt")).text();
+  // SITE_INDEXING=on here (playwright.config.ts): the launched site, crawlable apart from the private areas.
+  const robotsRes = await request.get("/robots.txt");
+  expect(robotsRes.headers()["x-robots-tag"]).toBeUndefined();
+  const robots = await robotsRes.text();
+  expect(robots).toContain("Allow: /");
   for (const path of ["/admin", "/api", "/dev", "/i/", "/o/", "/list"]) expect(robots).toContain(`Disallow: ${path}`);
   expect(robots).toMatch(/Sitemap: .*\/sitemap\.xml/);
 

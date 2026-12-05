@@ -15,6 +15,10 @@ env:
   - variable: NEXT_PUBLIC_MEDIA_BASE_URL
     value: https://tamara-preview--tamara-design.europe-west4.hosted.app/api/media
     availability: [BUILD, RUNTIME]
+  # The preview is never indexed: stays "off" for good, also after production flips its switch to "on".
+  - variable: SITE_INDEXING
+    value: "off"
+    availability: [BUILD, RUNTIME]
   # Sign-in helper on the preview's own address (see apphosting.yaml); its /__/auth/handler must also be an
   # authorised redirect URI of the OAuth client.
   - variable: NEXT_PUBLIC_FIREBASE_AUTH_DOMAIN
