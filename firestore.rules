@@ -28,6 +28,13 @@ service cloud.firestore {
     match /settings/{id} { allow read, write: if isStaff(); }
     match /events/{id} { allow read, write: if isStaff(); }
 
+    // Site copy (T109): one document per public page, edited by staff. Public pages read it on the server
+    // (Admin SDK), so no visitor needs access. Only the four known pages can be written.
+    match /content/{page} {
+      allow read: if isStaff();
+      allow write: if isStaff() && page in ['home', 'about', 'faq', 'care'];
+    }
+
     // Orders: converting an inquiry creates the order under the inquiry's id. A second conversion (another
     // phone, or a write queued offline and sent again) arrives as a write to an existing order with a new
     // token and creation time; that is refused, so it can never replace the order. Edits keep both.

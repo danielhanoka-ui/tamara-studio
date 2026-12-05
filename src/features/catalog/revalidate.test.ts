@@ -29,12 +29,21 @@ describe("POST /api/admin/revalidate", () => {
     expect(calls).toEqual(["tag catalog 0", "path / layout", "path /p/[slug] page", "path /p/round-epoxy-tray"]);
   });
 
+  it("with saved site copy, clears that copy and the pages showing it, and leaves the catalog alone", async () => {
+    const { deps, calls } = setup();
+    const res = await handleRevalidate(post({ content: ["about", "faq"] }), deps);
+    expect(res.status).toBe(200);
+    // The home page shows the first answered questions, so saving the FAQ refreshes it too.
+    expect(calls).toEqual(["tag content:about 0", "tag content:faq 0", "path /about", "path /faq", "path /"]);
+  });
+
   it("refuses another origin, a missing session and a malformed body, and clears nothing", async () => {
     for (const [req, deps, status] of [
       [post({}, "https://evil.example"), setup().deps, 403],
       [post({}, null), setup().deps, 403],
       [post({}), setup(null).deps, 401],
       [post({ slugs: ["../admin"] }), setup().deps, 400],
+      [post({ content: ["terms"] }), setup().deps, 400],
     ] as const) {
       const calls: string[] = [];
       const res = await handleRevalidate(req, { ...deps, revalidateTag: () => void calls.push("tag"), revalidatePath: () => void calls.push("path") });

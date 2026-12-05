@@ -19,6 +19,7 @@ preview backend, selected by `NEXT_PUBLIC_FIRESTORE_DATABASE_ID`.
 | `customers` | `tel-<E.164 digits>` | admin | admin |
 | `messageTemplates` | template key | admin, seed | admin |
 | `settings` | `main` | admin, seed | server, admin |
+| `content` | page: `home`, `about`, `faq`, `care` | admin | server (public pages), admin |
 | `events` | generated | admin (audit log) | admin |
 | `rateLimits` | salted hash of the client address | server only | server only |
 | `staff` | Firebase Auth UID | server only | security rules only |
@@ -102,6 +103,25 @@ and quiet hours, reminder thresholds, shipping cost, social links and business d
 `legal { approved, depositPercent, auditDate?, auditorName?, updatedDate? }` fills the remaining legal
 placeholders (`src/content/placeholders.ts`) and, once `approved`, removes the draft notice from the legal pages.
 
+### content (site copy)
+
+The copy Tamara edits in the admin's "תוכן האתר" (T109), one document per public page, so each page reads only
+its own document, is saved and logged on its own and is refreshed alone. Every field is optional: a missing field,
+or one that does not validate, shows the text the site shipped with (`src/content/site-content.ts`), merged field
+by field (`src/core/content.ts`). The admin stores only the fields that differ from that text, so "back to the
+original" removes the field. Plain text only; a blank line starts a paragraph. Schemas:
+`src/core/schemas/content.ts`.
+
+| Document | Fields |
+|---|---|
+| `home` | `heroTitle` (one line per line, up to 3), `heroOffer`, `meetTitle`, `meetText`, `meetClosing` |
+| `about` | `story`, `materials[] { id, name, text }` (up to 8) |
+| `faq` | `items[] { id, question, answer }` (up to 40). Only questions with an answer are shown, and only they go into the FAQPage structured data; the first three also appear on the home page |
+| `care` | `rows[] { id, material, yes, no }` (up to 8), `foodContact` |
+
+Each document also carries `updatedAt`. Saving revalidates the page's cache tag `content:<page>` through
+`/api/admin/revalidate` (`{ content: [...] }`). Legal pages are not here.
+
 ### events (audit log)
 
 `entity` (`order`, `inquiry`, `customer`, `product`, `category`, `material`, `settings`, `template`), `entityId`, `action`, `by { uid, email? }`, `at`, `changes[] { field, from?, to? }`, `detail`.
@@ -136,6 +156,7 @@ isStaff() = signed in
 | Path | Rule |
 |---|---|
 | `products`, `categories`, `materials`, `inquiries`, `customers`, `messageTemplates`, `settings`, `events` | read, write: `isStaff()` |
+| `content/{page}` | read: `isStaff()`; write: `isStaff()` and `page` is `home`, `about`, `faq` or `care` |
 | `orders/{id}` | read, create, delete: `isStaff()`; update: `isStaff()` and `token` and `createdAt` unchanged |
 | `staff/{uid}`, `rateLimits/{id}` | no client access |
 

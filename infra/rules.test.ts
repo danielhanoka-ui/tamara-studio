@@ -112,6 +112,33 @@ describe("firestore", () => {
   }
 });
 
+describe("content: site copy is staff-only, for the four known pages", () => {
+  beforeEach(async () => {
+    await env.withSecurityRulesDisabled(async (ctx) => {
+      await setDoc(doc(ctx.firestore(), "content", "about"), { story: "סיפור" });
+    });
+  });
+
+  for (const name of denied) {
+    it(`${name}: cannot read or write it`, async () => {
+      const fs = clients[name]().firestore();
+      await assertFails(getDoc(doc(fs, "content", "about")));
+      await assertFails(setDoc(doc(fs, "content", "about"), { story: "אחר" }));
+      await assertFails(setDoc(doc(fs, "content", "faq"), { items: [] }));
+    });
+  }
+
+  for (const name of ["owner", "support"] as const) {
+    it(`${name}: reads and writes the page documents, and nothing else under content`, async () => {
+      const fs = clients[name]().firestore();
+      await assertSucceeds(getDoc(doc(fs, "content", "about")));
+      for (const page of ["home", "about", "faq", "care"]) await assertSucceeds(setDoc(doc(fs, "content", page), { updatedAt: "2026-12-01T00:00:00.000Z" }));
+      await assertFails(setDoc(doc(fs, "content", "terms"), { text: "x" }));
+      await assertFails(setDoc(doc(fs, "content", "about", "nested", "x"), { a: 1 }));
+    });
+  }
+});
+
 describe("orders: a conversion cannot replace an existing order", () => {
   const order = { token: "t".repeat(32), createdAt: "2026-01-01T00:00:00.000Z", stage: "awaiting_design_approval", agreedPrice: 300 };
 
