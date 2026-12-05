@@ -68,6 +68,13 @@ Security rules and indexes are not deployed by App Hosting:
 firebase deploy --only firestore:rules,firestore:indexes,storage --project tamara-design
 ```
 
+## Launch: allow search engines
+
+The site is kept out of search results until launch by `SITE_INDEXING=off` in `apphosting.yaml` (robots.txt
+disallows everything; every page and response says `noindex, nofollow`). Once the real products and the
+lawyer-approved legal texts are in, set it to `"on"` in `apphosting.yaml`, merge to `main`, and check
+`https://tamara-design.biz/robots.txt` lists the sitemap. Leave `apphosting.preview.yaml` at `"off"`.
+
 ## Scheduled jobs
 
 | Job | Schedule (Asia/Jerusalem) | Route |

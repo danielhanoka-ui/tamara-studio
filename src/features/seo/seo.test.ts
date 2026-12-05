@@ -1,4 +1,4 @@
-import { describe, expect, it } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { Product } from "@/core/schemas";
 import { DISALLOWED_PATHS, robotsRules, sitemapEntries } from "./entries";
 import { availabilityUrl, breadcrumbJsonLd, faqJsonLd, localBusinessJsonLd, offersFor, productJsonLd, serializeJsonLd } from "./jsonld";
@@ -119,6 +119,7 @@ describe("serializeJsonLd", () => {
 });
 
 describe("sitemap and robots", () => {
+  afterEach(() => vi.unstubAllEnvs());
   const products = [product(), product({ id: "d", slug: "draft-bowl", status: "draft" })];
   const categories = [{ id: "judaica", slug: "judaica", name: "יודאיקה", blurb: "", sort: 1 }];
   const urls = sitemapEntries({ products, categories, base: BASE }).map((e) => e.url);
@@ -131,15 +132,30 @@ describe("sitemap and robots", () => {
       expect(urls.some((u) => u.includes(bad)), bad).toBe(false);
     }
   });
-  it("robots disallows the private areas and points at the sitemap", () => {
-    const r = robotsRules(BASE);
+  it("robots disallows the private areas and points at the sitemap when indexing is on", () => {
+    const r = robotsRules(BASE, true);
     expect(r.rules).toEqual([{ userAgent: "*", allow: "/", disallow: [...DISALLOWED_PATHS] }]);
     for (const p of ["/admin", "/api", "/dev", "/i", "/o", "/list"]) expect(DISALLOWED_PATHS.some((d) => d.startsWith(p))).toBe(true);
     expect(r.sitemap).toBe(`${BASE}/sitemap.xml`);
   });
+  it("robots shuts every crawler out of the whole site, without a sitemap, when indexing is off", () => {
+    const r = robotsRules(BASE, false);
+    expect(r).toEqual({ rules: [{ userAgent: "*", disallow: "/" }] });
+  });
+  it("robots follows SITE_INDEXING and is off unless it is exactly on", () => {
+    vi.stubEnv("SITE_INDEXING", "on");
+    expect(robotsRules(BASE).sitemap).toBe(`${BASE}/sitemap.xml`);
+    for (const value of ["off", "", "yes", "1"]) {
+      vi.stubEnv("SITE_INDEXING", value);
+      expect(robotsRules(BASE).rules, value).toEqual([{ userAgent: "*", disallow: "/" }]);
+    }
+  });
 });
 
-describe("pageMetadata", () => {
+describe("pageMetadata with indexing on", () => {
+  beforeEach(() => vi.stubEnv("SITE_INDEXING", "on"));
+  afterEach(() => vi.unstubAllEnvs());
+
   it("fills canonical, Open Graph and Twitter with the default image", () => {
     const m = pageMetadata({ title: "מגש", description: "תיאור", path: "/p/x" });
     expect(m.alternates?.canonical).toBe("/p/x");
@@ -151,5 +167,15 @@ describe("pageMetadata", () => {
     const m = pageMetadata({ title: { absolute: "בית" }, description: "d", path: "/", image: { url: "https://x/y.webp", width: 10, height: 20, alt: "a" }, noindex: true });
     expect(m.openGraph).toMatchObject({ title: "בית", images: [{ url: "https://x/y.webp", width: 10, height: 20, alt: "a" }] });
     expect(m.robots).toEqual({ index: false, follow: false });
+  });
+});
+
+describe("pageMetadata with indexing off", () => {
+  beforeEach(() => vi.stubEnv("SITE_INDEXING", "off"));
+  afterEach(() => vi.unstubAllEnvs());
+
+  it("makes every page noindex, nofollow, with or without noindex", () => {
+    expect(pageMetadata({ title: "מגש", description: "d", path: "/p/x" }).robots).toEqual({ index: false, follow: false });
+    expect(pageMetadata({ title: "מגש", description: "d", path: "/p/x", noindex: true }).robots).toEqual({ index: false, follow: false });
   });
 });

@@ -21,6 +21,14 @@ env:
     availability: [BUILD, RUNTIME]
   # GCLOUD_PROJECT is provided by the platform.
 
+  # --- search engines (src/features/seo/indexing.ts) ---
+  # Launch switch. "off": robots.txt disallows everything and every page and response says noindex, nofollow.
+  # Flip to "on" at launch, after real products and lawyer-approved legal texts are in.
+  # BUILD as well: the headers and robots.txt are fixed when the app is built.
+  - variable: SITE_INDEXING
+    value: "off"
+    availability: [BUILD, RUNTIME]
+
   # --- admin sign-in (src/core/auth) ---
   - variable: ADMIN_EMAILS
     secret: admin-emails
