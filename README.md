@@ -8,15 +8,44 @@ area Tamara runs from her phone. Printed products are fulfilled through Printful
 **Live:** [tamara-design.biz](https://tamara-design.biz) &nbsp;·&nbsp; **Stack:** Next.js 16, React 19,
 Firebase App Hosting, Firestore, Cloud Storage, Cloud Tasks, Vertex AI
 
-| Home | Product | Mobile |
-|---|---|---|
-| ![Home page](docs/screenshots/home-desktop.png) | ![Product page with colour and dedication options](docs/screenshots/product-desktop.png) | ![Home page at phone width](docs/screenshots/home-mobile.png) |
+### Public site
 
-| Catalogue | Admin: today | Admin: inquiry |
-|---|---|---|
-| ![Catalogue](docs/screenshots/shop-desktop.png) | ![Admin dashboard on a phone](docs/screenshots/admin-today.png) | ![Inquiry detail in the admin](docs/screenshots/admin-inquiry.png) |
+<table>
+  <tr>
+    <td colspan="4" align="center" valign="top"><img src="docs/screenshots/home-desktop.png" width="290" alt="Home page"><br><sub><b>Home</b>: hand-drawn illustration and display type</sub></td>
+    <td colspan="4" align="center" valign="top"><img src="docs/screenshots/product-desktop.png" width="290" alt="Product page with colour and dedication options"><br><sub><b>Product</b>: colours from the materials board, dedication, live price</sub></td>
+    <td colspan="4" align="center" valign="top"><img src="docs/screenshots/shop-desktop.png" width="290" alt="Catalogue"><br><sub><b>Catalogue</b>: handmade pieces shown as plates</sub></td>
+  </tr>
+  <tr>
+    <td colspan="3" align="center" valign="top"><img src="docs/screenshots/home-mobile.png" width="200" alt="Home page at phone width"><br><sub><b>Home</b> on a phone</sub></td>
+    <td colspan="3" align="center" valign="top"><img src="docs/screenshots/product-mobile.png" width="200" alt="Product page at phone width with a colour chosen"><br><sub><b>Product</b>, with the WhatsApp bar</sub></td>
+    <td colspan="3" align="center" valign="top"><img src="docs/screenshots/inquiry-handoff-mobile.png" width="200" alt="The panel shown after coming back from WhatsApp, with the inquiry code"><br><sub><b>Back from WhatsApp</b>: what happens next, and the inquiry code</sub></td>
+    <td colspan="3" align="center" valign="top"><img src="docs/screenshots/about-mobile.png" width="200" alt="About page at phone width"><br><sub><b>About</b>: Tamara's story, editable from the admin</sub></td>
+  </tr>
+</table>
 
-Screenshots show the built-in demo catalogue (sample products and placeholder images).
+### Admin, on Tamara's phone
+
+<table>
+  <tr>
+    <td align="center" valign="top"><img src="docs/screenshots/admin-today.png" width="240" alt="Admin Today screen"><br><sub><b>Today</b>: waiting inquiries, approvals, deliveries this week</sub></td>
+    <td align="center" valign="top"><img src="docs/screenshots/admin-inquiry.png" width="240" alt="Inquiry detail in the admin"><br><sub><b>Inquiry</b>: what was asked, from where, and one-tap status</sub></td>
+    <td align="center" valign="top"><img src="docs/screenshots/admin-order.png" width="240" alt="Order detail with its stages"><br><sub><b>Order</b>: stages from design approval to delivery</sub></td>
+  </tr>
+  <tr>
+    <td align="center" valign="top"><img src="docs/screenshots/admin-catalog.png" width="240" alt="Catalogue list in the admin"><br><sub><b>Catalogue</b>: published, hidden and draft products</sub></td>
+    <td align="center" valign="top"><img src="docs/screenshots/admin-product-editor.png" width="240" alt="Product editor, photos step"><br><sub><b>Product editor</b>: four steps, photos with alt text</sub></td>
+    <td align="center" valign="top"><img src="docs/screenshots/admin-categories.png" width="240" alt="Categories in the admin"><br><sub><b>Categories</b>: order, home-page picks, product counts</sub></td>
+  </tr>
+  <tr>
+    <td align="center" valign="top"><img src="docs/screenshots/admin-content.png" width="240" alt="Site content editor"><br><sub><b>Site content</b>: home page, story, FAQ and care texts</sub></td>
+    <td align="center" valign="top"><img src="docs/screenshots/admin-settings.png" width="240" alt="Settings, notifications section"><br><sub><b>Settings</b>: push and e-mail alerts, quiet hours, reminders</sub></td>
+    <td align="center" valign="top"><img src="docs/screenshots/admin-legal.png" width="240" alt="Settings, legal pages section"><br><sub><b>Legal pages</b>: details filled into the terms, lawyer sign-off switch</sub></td>
+  </tr>
+</table>
+
+Screenshots show the built-in demo catalogue (sample products and placeholder images) and sample inquiries and
+orders created against the Firebase emulators.
 
 <div dir="rtl">
 
