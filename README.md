@@ -262,7 +262,7 @@ docs/                  product plan, architecture, data model, deployment, legal
 | Media pipeline | Storage emulator | 3 |
 | End-to-end | Playwright at 360px and 1280px, axe-core on every screen | 92 |
 
-Counts for the emulator and Playwright suites are from the last full run (1 December 2026). Style guards
+Counts for the emulator and Playwright suites are from the last full run (5 December 2026). Style guards
 (`src/components/ui/guard.test.ts`, `src/features/guard.test.ts`) fail the unit tests on physical CSS
 directions, hex colours, shadows, gradients and other breaches of the design contract.
 
