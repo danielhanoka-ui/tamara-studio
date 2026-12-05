@@ -135,4 +135,8 @@ in once as the owner. The `staff` record is deleted and the removed user loses a
   with scope `gmail.send` exists. Until then sends fail with `auth_failed`; the log line names the stage
   (`sign_jwt 403`: IAM binding or API missing; `token_exchange 401 unauthorized_client`: Workspace entry missing).
 - Preview and production share the `tamara-app` service account; splitting and narrowing its roles is open.
+- Web Push: the admin registers devices from Settings, but only once `NEXT_PUBLIC_FIREBASE_VAPID_KEY` is set
+  in `apphosting.yaml` (see "Admin Web Push key").
+- `SITE_INDEXING` is off: search engines are blocked until launch.
 - Legal texts need a lawyer's sign-off; real product photographs and device testing are pending.
+- The remaining hand-over list, by owner: [handover.md](handover.md).

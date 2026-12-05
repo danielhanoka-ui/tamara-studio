@@ -257,7 +257,7 @@ docs/                  product plan, architecture, data model, deployment, legal
 
 | Layer | Tooling | Tests |
 |---|---|---|
-| Unit | Vitest | 370 passing, 3 skipped |
+| Unit | Vitest | 434 passing, 3 skipped |
 | Security rules | Firestore and Storage emulators | 23 |
 | Media pipeline | Storage emulator | 3 |
 | End-to-end | Playwright at 360px and 1280px, axe-core on every screen | 85 |
@@ -298,6 +298,7 @@ Runbook: [docs/deployment.md](docs/deployment.md).
 | [Product plan](docs/01-strategy-and-ux.md) | Strategy, UX and page-by-page spec (Hebrew), with docs 02 to 10 |
 | [Design contract](docs/02-brand-design-system.md) | Palette, type, components and rules for every screen |
 | [Legal drafts](docs/legal/README.md) | Terms, returns, privacy, accessibility and consent texts (Hebrew, pending legal review) |
+| [Hand-over](docs/handover.md) | Everything left before handing the site to Tamara (Hebrew) |
 | [Changelog](CHANGELOG.md) | Version history |
 
 Original artwork, raw illustration sheets and the first prototype are attached to the
